@@ -12,3 +12,5 @@ dlib-bin
 werkzeug
 psycopg[binary]
 pgvector
+streamlit-webrtc
+av

@@ -1,6 +1,6 @@
 # Phase 0: Chuẩn bị môi trường và đo nền
 
-> **Trạng thái: chưa làm.** Thời lượng: **0,5 ngày**. Phase này chỉ cài thư viện, kiểm tra và đo. **Không sửa logic nhận diện.**
+> **Trạng thái: đã làm xong (2026-11-25), chờ người dùng accept.** Thời lượng dự kiến: **0,5 ngày**. Phase này chỉ cài thư viện, kiểm tra và đo. **Không sửa logic nhận diện.** Kết quả ở mục 7; một mục chưa làm được (webcam trình duyệt) được ghi rõ ở mục 5 và 7.
 > Tổng quan và lịch: [README.md](README.md). Phase sau: [PHASE_1_DETECTOR.md](PHASE_1_DETECTOR.md).
 
 ## 1. Mục tiêu
@@ -143,14 +143,15 @@ Script tự động `check_upload_regression.py` sẽ được viết ở Phase 
 
 ## 5. Tiêu chí hoàn thành
 
-- [ ] `import streamlit_webrtc, av, aiortc` chạy được.
-- [ ] `pip check` không báo xung đột mới; các gói trong danh sách "không được đổi" không đổi phiên bản.
-- [ ] `requirements.txt` có `streamlit-webrtc` và `av`.
-- [ ] Biết `cv2.FaceDetectorYN` có hay không, và YuNet có build được hay không.
-- [ ] Có số đo nền (detect, embed) trên máy người dùng.
-- [ ] Có bảng kết quả tham chiếu của trang upload (3 ảnh x 2 thuật toán).
-- [ ] App cũ chạy đủ 3 trang không lỗi.
-- [ ] Chốt máy chạy lệnh (cách 1 hay cách 2).
+- [x] `import streamlit_webrtc, av, aiortc` chạy được.
+- [x] `pip check` không báo xung đột mới; các gói trong danh sách "không được đổi" không đổi phiên bản (so `output/freeze_before.txt` với `freeze_after.txt`: chỉ có gói được thêm).
+- [x] `requirements.txt` có `streamlit-webrtc` và `av`.
+- [x] Biết `cv2.FaceDetectorYN` có hay không, và YuNet có build được hay không (có, và build được).
+- [x] Có số đo nền (detect, embed) trên máy này.
+- [x] Có bảng kết quả tham chiếu của trang upload (3 ảnh x 2 thuật toán). Lấy bằng cách gọi đúng hàm của trang upload, không chụp màn hình (xem mục 7).
+- [x] App cũ chạy đủ 3 trang không lỗi (kiểm bằng `streamlit.testing.v1.AppTest`, không phải trình duyệt thật).
+- [x] Chốt máy chạy lệnh: cách 2 (venv Linux `.venv-linux`).
+- [ ] **Chưa làm: kiểm tra webcam trong trình duyệt (bước 8).** Máy này không có `/dev/video*` và mình không điều khiển được trình duyệt của bạn. Cần bạn làm (xem mục 7).
 
 ## 6. Rủi ro
 
@@ -161,31 +162,52 @@ Script tự động `check_upload_regression.py` sẽ được viết ở Phase 
 | Không tải được trọng số YuNet (mạng, tường lửa) | Người dùng tải tay file vào thư mục `.deepface/weights`, hoặc chuyển detector ở Phase 1 |
 | Hai bản OpenCV cùng cài (`opencv-python` và `opencv-contrib-python-headless`) dùng chung thư mục `cv2` | Không đụng vào ở phase này; chỉ ghi nhận nếu `FaceDetectorYN` bị ảnh hưởng |
 
-## 7. Kết quả (điền sau khi làm)
+## 7. Kết quả (làm ngày 2026-11-25)
 
 | Mục | Giá trị |
 |---|---|
-| Ngày làm | |
-| Máy chạy lệnh (cách 1 hay 2) | |
-| Phiên bản: streamlit / streamlit-webrtc / av / aiortc | |
-| Gói nào bị đổi khi cài (nếu có) | |
-| `cv2.FaceDetectorYN` có không | |
-| Tải trọng số YuNet | |
-| Đo nền detect RetinaFace 640x480 (trung vị, p95) | |
-| Đo nền embed ArcFace (trung vị) | |
-| Trình duyệt, hệ điều hành dùng để thử webcam | |
-| 3 ảnh tham chiếu (đường dẫn) | |
+| Ngày làm | 2026-11-25 |
+| Máy chạy lệnh | **Cách 2: venv Linux** `.venv-linux` (Python 3.12.16, tạo bằng `python3 -m venv`, cài `requirements.txt` rồi `streamlit-webrtc av`). Đã thêm `.venv-linux/` vào `.gitignore`. `.venv` của Windows không bị đụng tới. CPU 16 luồng, RAM 31 GB, không dùng GPU |
+| Phiên bản (venv Linux) | streamlit 1.67.0, streamlit-webrtc 0.79.1, av 19.0.2, aiortc 1.16.0, tensorflow 2.21.0, tf_keras 2.21.0, keras 3.15.1, deepface 0.0.103, numpy 2.5.5, opencv-python và opencv-contrib-python-headless 5.1.0.95, scikit-learn 1.9.1, protobuf 7.36.2 |
+| Khác với venv Windows | Windows (lúc khảo sát): streamlit 1.66.1, numpy 2.5.4, opencv 5.0.0.93. Bản Linux mới hơn một chút. Các gói còn lại trùng. Kết quả đo ở đây chưa chứng minh `streamlit-webrtc` chạy được trên bộ phiên bản của Windows |
+| Gói bị đổi khi cài `streamlit-webrtc av` | **Không có.** Chỉ thêm: aioice, aiortc, av, cffi, cryptography, dnspython, google-crc32c, ifaddr, pycparser, pyee, pylibsrtp, pyOpenSSL, streamlit-webrtc. Bằng chứng: `output/freeze_before.txt` và `output/freeze_after.txt` (thư mục `output/` không vào git) |
+| `pip check` | `No broken requirements found.` |
+| `import config, numpy, cv2, tensorflow, deepface` | Chạy được (numpy 2.5.5, cv2 5.1.0, tf 2.21.0) |
+| `cv2.FaceDetectorYN` | **Có** (OpenCV 5.1.0) |
+| Tải trọng số YuNet | `face_detection_yunet_2023mar.onnx`, 232.589 byte, về `~/.deepface/weights/`. **Lần chạy đầu bị lỗi tải** (`An exception occurred while downloading`) dù `curl` và `gdown` tải được cùng URL ngay sau đó; lần thử lại thành công, build mất 1,1 giây. Chưa rõ nguyên nhân, coi là lỗi mạng thoáng qua. OpenCV in cảnh báo `setPreferableTarget Targets are not supported by the new graph engine for now`; chưa thấy ảnh hưởng, theo dõi ở Phase 1 |
+| Đo nền detect RetinaFace, khung 640x480 | **Trung vị 2.916 ms, p95 4.128 ms** (8 ảnh Pins ép về 640x480, mỗi ảnh có 1 mặt). Lần gọi đầu, gồm tải trọng số và nạp model: 21,3 giây |
+| Đo nền embed ArcFace | **Trung vị 186 ms** (n=8). Lần gọi đầu gồm nạp model: 9,6 giây |
+| Ý nghĩa | Detect RetinaFace chậm hơn mục tiêu realtime (dưới ~60 ms) khoảng 50 lần, đúng như dự đoán ở README mục 3 (1,2 đến 2,7 giây). Phase 1 là cần thiết |
+| Trình duyệt, hệ điều hành dùng để thử webcam | **Chưa có.** Cần bạn cho biết (xem bên dưới) |
+| 3 ảnh tham chiếu | `external/pins_demo_test/Adriana Lima/Adriana Lima114_17.jpg`, `.../Josh Radnor/Josh Radnor10_2149.jpg`, `.../Tom Hardy/Tom Hardy108_1221.jpg` (ảnh số 1, 401, 801 trong danh sách đã sắp xếp của 1.050 ảnh) |
+| Kiểm tra 3 trang của app | Bằng `streamlit.testing.v1.AppTest`: "📸 Chụp ảnh", "🔍 Nhận diện" (nạp được SVM-linear), "📊 So sánh mô hình" đều dựng không có exception hay lỗi. Chỉ có cảnh báo bình thường "Hãy nhập tên trước khi chụp ảnh". Chưa mở bằng trình duyệt thật |
 
-Bảng tham chiếu trang upload:
+Bảng tham chiếu trang upload (gọi `detect_faces` rồi `app.predict_name_with_algo`, đúng đường đi của `page_nhan_dien`; lưu đủ ở `results/realtime/upload_reference.json`). Cả 3 ảnh đều tìm thấy đúng 1 mặt:
 
-| Ảnh | Thuật toán | Số mặt | Tên | Độ tin cậy / khoảng cách |
-|---|---|---|---|---|
-| | SVM-linear | | | |
-| | KNN | | | |
-| | SVM-linear | | | |
-| | KNN | | | |
-| | SVM-linear | | | |
-| | KNN | | | |
+| Ảnh | Thuật toán | Khung (x, y, w, h) | Tên | Độ tin cậy (KNN: âm khoảng cách) | Ngưỡng Unknown |
+|---|---|---|---|---|---|
+| Adriana Lima114_17 | SVM-linear | 43, 0, 96, 138 | Adriana Lima | 108,3312 | 108,3294 |
+| Adriana Lima114_17 | KNN | 43, 0, 96, 138 | Adriana Lima | -0,7065 | -0,9901 |
+| Josh Radnor10_2149 | SVM-linear | 0, 0, 91, 120 | **Unknown** | 108,3290 | 108,3294 |
+| Josh Radnor10_2149 | KNN | 0, 0, 91, 120 | Josh Radnor | -0,9859 | -0,9901 |
+| Tom Hardy108_1221 | SVM-linear | 29, 10, 183, 238 | Tom Hardy | 108,3304 | 108,3294 |
+| Tom Hardy108_1221 | KNN | 29, 10, 183, 238 | Tom Hardy | -0,8862 | -0,9901 |
+
+Hai model đã nạp: cùng huấn luyện 5.459 ảnh, 109 người, `pipeline_fingerprint` = `detector=retinaface;align=1;color=bgr;norm=l2;deepface=0.0.103` (khớp máy này).
+
+### Phát hiện cần theo dõi ở các phase sau
+
+1. **Điểm tin cậy của SVM-linear gần như không phân biệt được ảnh.** Cả 3 ảnh đều ra 108,329 đến 108,331 và ngưỡng là 108,3294, nên một người quen có bị Unknown hay không chỉ phụ thuộc vào chữ số thập phân thứ 4 (ảnh Josh Radnor bị Unknown ở 108,3290, tên nhận diện vẫn đúng ở KNN). Đây là tính chất có sẵn của model, chưa phải lỗi của phase này, nhưng ảnh hưởng trực tiếp đến việc hiệu chỉnh ngưỡng Unknown realtime ở Phase 4 và đến cách so sánh hồi quy ở Phase 2. Đã sửa Phase 2 để lưu độ tin cậy với 6 chữ số thập phân (trước đó ghi 4).
+2. **KNN cũng sát ngưỡng** ở ảnh Josh Radnor (0,9859 so với ngưỡng 0,9901).
+3. **Chưa có ảnh chụp màn hình** trang upload như bước 7 mô tả. Mình thay bằng gọi hàm trực tiếp vì cho kết quả bằng số, so sánh được tự động ở Phase 2; trang Streamlit thật chưa được upload tay.
+
+### Việc cần bạn làm (không làm được từ máy này)
+
+- **Bước 8: kiểm tra webcam của trình duyệt.** Chạy lệnh dưới, mở `http://localhost:8501`, vào "📸 Chụp ảnh", xem `st.camera_input` có hiện hình webcam không. Cho mình biết trình duyệt và hệ điều hành bạn dùng. Nếu máy này không có webcam (không có `/dev/video*`), cho mình biết bạn sẽ thử webcam ở máy nào, vì Phase 3 và 4 cần máy đó truy cập được app qua `localhost` hoặc HTTPS.
+
+```bash
+.venv-linux/bin/python -m streamlit run app.py
+```
 
 ## 8. Điểm dừng
 

@@ -45,9 +45,9 @@ python check_upload_regression.py --compare   # chạy lại và so với bản 
 Nội dung:
 
 - Dùng 3 ảnh tham chiếu của Phase 0 và thêm 1 ảnh **nhiều mặt** (ghép 2 ảnh Pins cạnh nhau bằng `np.hstack` sau khi cùng chiều cao; ghi cách ghép vào docstring).
-- Với mỗi (ảnh, thuật toán trong `DEMO_ALGORITHMS`): `faces = detect_faces(img)`; với từng mặt gọi `app.predict_name_with_algo(face_bgr, model, meta)` (nạp model bằng `classifiers.load`, không dùng `st.cache_resource`) và ghi `{box (x,y,w,h), name, confidence làm tròn 4 chữ số}`.
+- Với mỗi (ảnh, thuật toán trong `DEMO_ALGORITHMS`): `faces = detect_faces(img)`; với từng mặt gọi `app.predict_name_with_algo(face_bgr, model, meta)` (nạp model bằng `classifiers.load`, không dùng `st.cache_resource`) và ghi `{box (x,y,w,h), name, confidence làm tròn 6 chữ số}` (không dùng 4 chữ số: điểm của SVM-linear chỉ khác nhau từ chữ số thập phân thứ 3 đến thứ 4, xem Phase 0 mục 7).
 - Thêm kiểm tra vẽ: gọi `app.draw_rounded_rectangle` và `app.draw_vietnamese_text` trên một ảnh cố định, ghi **băm SHA1 của mảng ảnh kết quả**. Nếu hàm vẽ bị đổi vô tình, băm sẽ khác.
-- `--compare`: so tên và khung phải **giống hệt**, độ tin cậy lệch không quá `1e-4`, băm vẽ giống hệt. In `OK` hoặc danh sách khác biệt và thoát mã khác 0.
+- `--compare`: so tên và khung phải **giống hệt**, độ tin cậy lệch không quá `1e-5`, băm vẽ giống hệt. In `OK` hoặc danh sách khác biệt và thoát mã khác 0.
 - Script gọi hàm qua `import app` (`app.predict_name_with_algo`, `app.draw_*`). Vì `app.py` sẽ import lại các hàm đã chuyển, tên `app.<hàm>` vẫn tồn tại ở cả hai trạng thái: trước và sau refactor, nên **cùng một script chạy được ở cả hai bên**. Lưu ý: `import app` ngoài Streamlit sẽ in vài cảnh báo "ScriptRunContext"; bỏ qua được. Nếu `import app` gây lỗi vì `st.set_page_config` (`app.py:32`) thì bọc import trong `try` và chuyển sang chạy qua `streamlit.testing.v1.AppTest` hoặc đặt cờ môi trường; ghi cách xử lý vào docstring.
 
 ### Bước 1.2. Chốt bản tham chiếu **trước khi sửa `app.py`**

@@ -1,6 +1,6 @@
 # Kế hoạch: nhận diện khuôn mặt realtime từ webcam
 
-> **Trạng thái: mới có kế hoạch (viết 2026-11-18). Chưa phase nào được làm, chưa sửa dòng code nào.**
+> **Trạng thái (2026-11-25): Phase 0 đã làm xong, chờ accept. Các phase 1 đến 5 chưa làm. Chưa sửa dòng code nhận diện nào** (Phase 0 chỉ thêm `streamlit-webrtc` và `av` vào `requirements.txt`, thêm `.venv-linux/` vào `.gitignore`, tạo `results/realtime/upload_reference.json`).
 > Mỗi phase là một file riêng trong thư mục này. Chỉ làm phase mà người phụ trách đề tài chỉ định; xong một phase thì dừng, kiểm tra, rồi hỏi accept mới sang phase kế.
 
 ## 1. Mục tiêu và phạm vi
@@ -96,7 +96,7 @@ Thứ tự bắt buộc: 0, 1, 2, 3, 4, 5. Phase 1 quyết định detector cho 
 
 | Phase | Trạng thái | Ngày làm | Người accept | Ghi chú |
 |---|---|---|---|---|
-| 0 | Chưa làm | | | |
+| 0 | Đã làm xong, chờ accept | 2026-11-25 | | Dùng venv Linux `.venv-linux`. Detect RetinaFace 2.916 ms, embed ArcFace 186 ms (640x480). YuNet dùng được. Còn thiếu: kiểm tra webcam trình duyệt (cần người dùng). Chi tiết: [PHASE_0](PHASE_0_CHUAN_BI.md) mục 7 |
 | 1 | Chưa làm | | | |
 | 2 | Chưa làm | | | |
 | 3 | Chưa làm | | | |

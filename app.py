@@ -16,6 +16,7 @@ from config import (
 )
 import classifiers
 import train_model
+import ui
 import vector_db
 from face_pipeline import detect_faces, embed_face, ensure_face_cache
 from knn_func import load_knn_from_npz
@@ -32,35 +33,9 @@ SATURATED_CONFIDENCE = {"DecisionTree", "GaussianNB", "LDA"}   # độ tin cậy
 st.set_page_config(
     page_title="AI HAUI - Face Recognition with DeepFace",
     layout="wide",
-    page_icon="📷",
+    page_icon=":material/face:",
 )
-
-st.markdown(
-    """
-    <style>
-        .main-title {
-            font-size: 30px;
-            font-weight: 800;
-            text-align: center;
-            margin-bottom: 0.25rem;
-        }
-        .sub-title {
-            text-align: center;
-            font-size: 14px;
-            color: #666666;
-            margin-bottom: 1.5rem;
-        }
-        .step-box {
-            padding: 1rem 1.2rem;
-            border-radius: 0.6rem;
-            border: 1px solid #e0e0e0;
-            margin-bottom: 1rem;
-            background-color: #fafafa;
-        }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+ui.inject_css()
 
 
 # =========================
@@ -238,42 +213,36 @@ def draw_vietnamese_text(img_bgr, text, pos, font_size=24, color=(0, 255, 0)):
 # PAGE 1: CHỤP ẢNH
 # =========================
 def page_chup_anh():
-    st.markdown('<div class="main-title">HỆ THỐNG NHẬN DIỆN KHUÔN MẶT</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="sub-title">Thu thập dữ liệu với DeepFace RetinaFace Detection</div>',
-        unsafe_allow_html=True,
-    )
+    ui.page_header("Thu thập dữ liệu", "Chụp ảnh khuôn mặt với DeepFace RetinaFace Detection")
 
-    st.markdown('<div class="step-box">', unsafe_allow_html=True)
-    st.subheader("📸 Chụp ảnh thu thập dữ liệu")
+    with ui.card("1. Thông tin", "Tên người sẽ được dùng làm tên thư mục trong dataset."):
+        person_name = normalize_name(st.text_input(
+            "Nhập tên (có thể có dấu, ví dụ: Mạnh, Khang, Nguyễn Văn A):",
+            "",
+        ))
 
-    person_name = normalize_name(st.text_input(
-        "Nhập tên (có thể có dấu, ví dụ: Mạnh, Khang, Nguyễn Văn A):",
-        "",
-    ))
+        if person_name.strip():
+            person_folder_path = os.path.join(DATASET_DIR, person_name.strip())
+            current_count = 0
+            if os.path.exists(person_folder_path):
+                current_count = len(
+                    [
+                        f
+                        for f in os.listdir(person_folder_path)
+                        if os.path.isfile(os.path.join(person_folder_path, f))
+                    ]
+                )
+            st.caption(f"Hiện có {current_count}/{TARGET_IMAGES_PER_PERSON} ảnh của `{person_name}` trong dataset.")
+            st.progress(min(current_count / TARGET_IMAGES_PER_PERSON, 1.0))
+        else:
+            st.warning("Hãy nhập tên trước khi chụp ảnh.")
 
-    if person_name.strip():
-        person_folder_path = os.path.join(DATASET_DIR, person_name.strip())
-        current_count = 0
-        if os.path.exists(person_folder_path):
-            current_count = len(
-                [
-                    f
-                    for f in os.listdir(person_folder_path)
-                    if os.path.isfile(os.path.join(person_folder_path, f))
-                ]
-            )
-        st.info(f"Hiện có {current_count} ảnh của `{person_name}` trong dataset.")
-        st.progress(min(current_count / TARGET_IMAGES_PER_PERSON, 1.0))
-    else:
-        st.warning("Hãy nhập tên trước khi chụp ảnh.")
+    with ui.card("2. Chụp ảnh", "Chụp gần, đủ sáng; hệ thống lưu khuôn mặt lớn nhất trong khung hình."):
+        picture = st.camera_input("Chụp ảnh khuôn mặt", key="camera_capture", label_visibility="collapsed")
 
-    picture = st.camera_input("Chụp ảnh khuôn mặt", key="camera_capture")
+        if picture is not None:
+            _process_capture(picture.getvalue(), person_name)
 
-    if picture is not None:
-        _process_capture(picture.getvalue(), person_name)
-
-    st.markdown("</div>", unsafe_allow_html=True)
     _sync_section()
 
 
@@ -313,8 +282,8 @@ def _process_capture(bytes_data, person_name):
         st.session_state["saved_photo_id"] = photo_id
         new_count = len([f for f in os.listdir(person_folder_path)
                        if os.path.isfile(os.path.join(person_folder_path, f))])
-        st.success(f"✅ Đã lưu ảnh: {os.path.basename(path)}")
-        st.info(f"📊 Tổng số ảnh hiện có: {new_count}/{TARGET_IMAGES_PER_PERSON}")
+        st.success(f"Đã lưu ảnh: {os.path.basename(path)}", icon=":material/check_circle:")
+        st.info(f"Tổng số ảnh hiện có: {new_count}/{TARGET_IMAGES_PER_PERSON}", icon=":material/photo_library:")
 
         st.image(
             cv2.cvtColor(face_bgr, cv2.COLOR_BGR2RGB),
@@ -328,31 +297,30 @@ def _process_capture(bytes_data, person_name):
 def _sync_section():
     """Ảnh chụp chỉ nằm trong dataset/. Bước này giống `train_model.py --db`: embed dataset/, ghi vector
     vào PostgreSQL và tính lại ngưỡng Unknown một lần cho cả lô, không làm sau từng ảnh."""
-    st.subheader("☁️ Đồng bộ vector lên PostgreSQL")
-    st.caption("Bấm sau khi chụp đủ ảnh. Ảnh mới cần detect + embed nên có thể mất vài phút; "
-               "ảnh đã xử lý trước đó được lấy từ cache.")
+    with ui.card("3. Đồng bộ vector lên PostgreSQL",
+                 "Bấm sau khi chụp đủ ảnh. Ảnh mới cần detect + embed nên có thể mất vài phút; "
+                 "ảnh đã xử lý trước đó được lấy từ cache."):
+        models = st.multiselect("Mô hình cần đồng bộ", MODEL_NAMES, default=available_models(SOURCE_NPZ),
+                                key="sync_models")
+        if not st.button("Đồng bộ lên DB", type="primary", icon=":material/cloud_upload:", disabled=not models):
+            return
 
-    models = st.multiselect("Mô hình cần đồng bộ", MODEL_NAMES, default=available_models(SOURCE_NPZ),
-                            key="sync_models")
-    if not st.button("Đồng bộ lên DB", disabled=not models):
-        return
-
-    try:
-        with st.status("Đang đồng bộ...", expanded=True) as status:
-            conn = get_pg_conn()
-            faces_df = ensure_face_cache()
-            if faces_df.empty:
-                raise ValueError("Không có ảnh hợp lệ trong dataset/")
-            for model_name in models:
-                st.write(f"{model_name}: embed, ghi vector, tính lại ngưỡng Unknown...")
-                train_model.train(model_name, faces_df, conn)
-            status.update(label="Đồng bộ xong", state="complete")
-    except Exception as e:
-        st.error(f"Đồng bộ thất bại: {e}")
-    else:
-        pg_models.clear()   # để trang Nhận diện thấy ngay các mô hình mới trong DB
-        st.success(f"Đã đồng bộ {len(faces_df)} ảnh ({faces_df['person'].nunique()} người) "
-                   f"cho {', '.join(models)}.")
+        try:
+            with st.status("Đang đồng bộ...", expanded=True) as status:
+                conn = get_pg_conn()
+                faces_df = ensure_face_cache()
+                if faces_df.empty:
+                    raise ValueError("Không có ảnh hợp lệ trong dataset/")
+                for model_name in models:
+                    st.write(f"{model_name}: embed, ghi vector, tính lại ngưỡng Unknown...")
+                    train_model.train(model_name, faces_df, conn)
+                status.update(label="Đồng bộ xong", state="complete")
+        except Exception as e:
+            st.error(f"Đồng bộ thất bại: {e}")
+        else:
+            pg_models.clear()   # để trang Nhận diện thấy ngay các mô hình mới trong DB
+            st.success(f"Đã đồng bộ {len(faces_df)} ảnh ({faces_df['person'].nunique()} người) "
+                       f"cho {', '.join(models)}.")
 
 
 # =========================
@@ -369,9 +337,10 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
 
     if model_name is None:
         st.error(
-            "⚠️ Chưa có model nào.\n\n"
+            "Chưa có model nào.\n\n"
             "Hãy chạy `python train_model.py` (SVM tuyến tính + KNN trên ArcFace) hoặc "
-            "`python train_model.py --model ArcFace` (KNN trên cả dataset/)."
+            "`python train_model.py --model ArcFace` (KNN trên cả dataset/).",
+            icon=":material/warning:",
         )
         return
     if use_algo:
@@ -394,11 +363,25 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
             "Kết quả nhận diện có thể sai."
         )
 
-    uploaded_img = st.file_uploader("Chọn ảnh để nhận diện", type=["jpg", "jpeg", "png"])
+    left, right = st.columns([2, 3], gap="large")
+    with left:
+        with ui.card("Ảnh đầu vào", "Hỗ trợ JPG, JPEG, PNG; có thể có nhiều khuôn mặt trong ảnh."):
+            uploaded_img = st.file_uploader("Chọn ảnh để nhận diện", type=["jpg", "jpeg", "png"],
+                                            label_visibility="collapsed")
+            thr = knn_model.threshold
+            st.caption(
+                f"Mô hình {model_name} ({source}), K={knn_model.K}, ngưỡng Unknown = "
+                f"{'không dùng' if thr is None else round(thr, 3)} (khoảng cách Euclid trên embedding đã L2-normalize)."
+            )
+    with right:
+        with ui.card("Kết quả"):
+            if uploaded_img is None:
+                st.caption("Tải ảnh lên để xem kết quả nhận diện.")
+            else:
+                _recognize_upload(uploaded_img, model_name, knn_model)
 
-    if uploaded_img is None:
-        return
 
+def _recognize_upload(uploaded_img, model_name, knn_model):
     bytes_data = uploaded_img.read()
     cv2_img = cv2.imdecode(np.frombuffer(bytes_data, np.uint8), cv2.IMREAD_COLOR)
 
@@ -437,14 +420,14 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
                 score_col = "Khoảng cách"
             details.append({"Tên": name, score_col: None if score is None else round(score, 3)})
 
-            # Chọn màu
+            # Chọn màu theo theme: red-500 / emerald-500 (BGR cho OpenCV, RGB cho PIL)
             if name == "Unknown":
-                box_color = (0, 0, 255)  # Đỏ
-                text_color = (0, 0, 255)
+                box_color = (68, 68, 239)
+                text_color = (239, 68, 68)
                 unknown_count += 1
             else:
-                box_color = (0, 255, 0)  # Xanh lá
-                text_color = (0, 255, 0)
+                box_color = (129, 185, 16)
+                text_color = (16, 185, 129)
                 recognized_count += 1
 
             draw_rounded_rectangle(
@@ -465,10 +448,9 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
             )
 
     # Hiển thị kết quả
-    if unknown_count == 0:
-        st.success(f"✅ Nhận diện thành công {recognized_count} khuôn mặt!")
-    else:
-        st.info(f"📊 Kết quả: {recognized_count} nhận diện được, {unknown_count} không xác định")
+    c1, c2 = st.columns(2)
+    c1.metric("Nhận diện được", recognized_count)
+    c2.metric("Không xác định", unknown_count)
 
     st.image(
         cv2.cvtColor(cv2_img, cv2.COLOR_BGR2RGB),
@@ -530,39 +512,72 @@ def page_so_sanh_embedding():
             f"CPU: {info['processor']} ({info['cpu_count']} luồng)."
         )
 
-    st.subheader("6 độ đo trên tập test")
-    st.dataframe(metrics.round(4), hide_index=True, width="stretch")
-    if best:
-        st.success(f"2 mô hình tốt nhất theo F1: **{best[0]}**, **{best[1]}**")
+    fps = pd.read_csv(_results_path("fps.csv")) if os.path.exists(_results_path("fps.csv")) else None
 
-    if os.path.exists(_results_path("fps.csv")):
-        st.subheader("Tốc độ (FPS)")
-        st.dataframe(pd.read_csv(_results_path("fps.csv")).round(2), hide_index=True, width="stretch")
-        st.caption("fps_embed_knn: chỉ embed + KNN. fps_end_to_end: gồm cả detect bằng RetinaFace.")
+    top = metrics.loc[metrics["f1_macro"].idxmax()]
+    kpis = [
+        ("Số mô hình", str(len(metrics))),
+        ("Tốt nhất theo F1", best[0] if best else top["model"]),
+        ("F1 cao nhất", f"{top['f1_macro']:.4f}", top["model"]),
+    ]
+    if fps is not None and "fps_end_to_end" in fps:
+        fastest = fps.loc[fps["fps_end_to_end"].idxmax()]
+        kpis.append(("FPS end-to-end cao nhất", f"{fastest['fps_end_to_end']:.2f}", fastest["model"]))
+    for col, (label, value, *note) in zip(st.columns(len(kpis)), kpis):
+        with col, st.container(border=True):
+            st.metric(label, value, delta=note[0] if note else None, delta_color="off", delta_arrow="off")
 
-    st.subheader("Biểu đồ")
-    for fname, caption in [
-        ("f1_ranking.png", "Xếp hạng theo F1"),
-        ("metrics_heatmap.png", "6 độ đo của 9 embedding"),
-        ("speed_vs_f1.png", "Độ chính xác so với tốc độ"),
-        ("time_breakdown.png", "Thời gian từng bước"),
-        ("failure_breakdown.png", "Các loại ca lỗi"),
-    ]:
-        if os.path.exists(_results_path(fname)):
-            st.image(_results_path(fname), caption=caption, width="stretch")
+    tab_metrics, tab_fps, tab_charts, tab_fail = st.tabs(["Độ đo", "Tốc độ", "Biểu đồ", "Ca nhận diện sai"])
 
-    st.subheader("Các trường hợp nhận diện sai")
-    st.caption("Mỗi ảnh: bên trái là ảnh test, bên phải là mẫu train gần nhất thuộc lớp bị dự đoán nhầm.")
-    models = list(metrics["model"])
-    model = st.selectbox("Chọn mô hình", models, index=models.index(best[0]) if best else 0)
-    fail_dir = os.path.join(RESULTS_DIR, "failures", model)
-    if os.path.isdir(fail_dir):
-        files = sorted(os.listdir(fail_dir))[:12]
-        cols = st.columns(3)
-        for i, fn in enumerate(files):
-            cols[i % 3].image(os.path.join(fail_dir, fn), width="stretch")
-    else:
-        st.info("Chưa có ảnh lỗi cho mô hình này.")
+    with tab_metrics:
+        with ui.card("6 độ đo trên tập test"):
+            score_cols = ["accuracy", "precision_macro", "recall_macro", "f1_macro", "top3_accuracy"]
+            st.dataframe(
+                metrics.round(4),
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    c: st.column_config.ProgressColumn(c, min_value=0.0, max_value=1.0, format="%.4f")
+                    for c in score_cols if c in metrics
+                },
+            )
+            if best:
+                st.caption("2 mô hình tốt nhất theo F1:")
+                ui.badge(f"{best[0]}", "green")
+                ui.badge(f"{best[1]}", "green")
+
+    with tab_fps:
+        if fps is None:
+            st.info("Chưa có số liệu FPS. Chạy `python benchmark.py` không kèm `--skip-fps`.")
+        else:
+            with ui.card("Tốc độ (FPS)", "fps_embed_knn: chỉ embed + KNN. fps_end_to_end: gồm cả detect bằng RetinaFace."):
+                st.dataframe(fps.round(2), hide_index=True, width="stretch")
+
+    with tab_charts:
+        for fname, caption in [
+            ("f1_ranking.png", "Xếp hạng theo F1"),
+            ("metrics_heatmap.png", "6 độ đo của 9 embedding"),
+            ("speed_vs_f1.png", "Độ chính xác so với tốc độ"),
+            ("time_breakdown.png", "Thời gian từng bước"),
+            ("failure_breakdown.png", "Các loại ca lỗi"),
+        ]:
+            if os.path.exists(_results_path(fname)):
+                with ui.card(caption):
+                    st.image(_results_path(fname), width="stretch")
+
+    with tab_fail:
+        with ui.card("Các trường hợp nhận diện sai",
+                     "Mỗi ảnh: bên trái là ảnh test, bên phải là mẫu train gần nhất thuộc lớp bị dự đoán nhầm."):
+            models = list(metrics["model"])
+            model = st.selectbox("Chọn mô hình", models, index=models.index(best[0]) if best else 0)
+            fail_dir = os.path.join(RESULTS_DIR, "failures", model)
+            if os.path.isdir(fail_dir):
+                files = sorted(os.listdir(fail_dir))[:12]
+                cols = st.columns(3)
+                for i, fn in enumerate(files):
+                    cols[i % 3].image(os.path.join(fail_dir, fn), width="stretch")
+            else:
+                st.info("Chưa có ảnh lỗi cho mô hình này.")
 
 
 def page_so_sanh_algo():
@@ -647,10 +662,8 @@ def page_so_sanh():
 # =========================
 # MAIN
 # =========================
-def main():
-    st.sidebar.title("🎯 Menu")
-    choice = st.sidebar.radio("Chọn chức năng", ["📸 Chụp ảnh", "🔍 Nhận diện", "📊 So sánh mô hình"])
-
+def page_nhan_dien_sidebar():
+    """Chọn nguồn vector và mô hình ở sidebar rồi vẽ trang Nhận diện."""
     model_name = None
     source = SOURCE_NPZ
     if choice == "🔍 Nhận diện":

@@ -110,12 +110,13 @@ def _list_dataset_images(dataset_dir):
     return rows
 
 
-def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True):
+def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True, people=None):
     """Detect mỗi ảnh trong dataset đúng một lần.
 
     Khuôn mặt lớn nhất được lưu ở output/faces/<người>/<file> và ghi vào index.csv.
     Chạy lại chỉ xử lý ảnh mới. Nếu detect không ra mặt, dùng nguyên ảnh (detected = 0)
     để mẫu vẫn nằm trong tập đánh giá.
+    people: chỉ detect và trả về ảnh của những người này (tên thư mục); None là cả dataset.
 
     Trả về DataFrame: person, filename, src_path, face_path, detected, confidence, detect_s.
     """
@@ -130,7 +131,8 @@ def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True):
     done["face_path"] = [os.path.join(FACES_CACHE_DIR, p, f) for p, f in zip(done["person"], done["filename"])]
     done_keys = set(zip(done["person"], done["filename"]))
 
-    todo = [r for r in _list_dataset_images(dataset_dir) if r not in done_keys]
+    images = [r for r in _list_dataset_images(dataset_dir) if people is None or r[0] in people]
+    todo = [r for r in images if r not in done_keys]
     if verbose and todo:
         print(f"Detect {len(todo)} ảnh mới ({len(done)} ảnh đã có trong cache)...")
 
@@ -166,7 +168,7 @@ def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True):
         done = _write_index(index_path, done, new_rows, cols)   # Ctrl-C cũng lưu nốt phần đã detect
 
     # chỉ giữ ảnh còn tồn tại trong dataset hiện tại
-    current = set(_list_dataset_images(dataset_dir))
+    current = set(images)
     keep = [(p, f) in current for p, f in zip(done["person"], done["filename"])]
     return done[keep].sort_values(["person", "filename"]).reset_index(drop=True)
 
@@ -248,8 +250,7 @@ def embed_dataset(model_name, faces_df, verbose=True):
 
     cache = {}
     if os.path.exists(cache_path):
-        # phải đóng file (with): trên Windows file .npz còn mở thì os.replace ở _write_embed_cache báo PermissionError
-        with np.load(cache_path, allow_pickle=True) as data:
+        with np.load(cache_path, allow_pickle=True) as data:   # đóng file trước khi ghi đè: Windows không cho os.replace lên file đang mở
             for p, x, t in zip(data["paths"], data["X"], data["embed_s"]):
                 # khóa là đường dẫn tuyệt đối, có thể do máy khác ghi: lấy <người>/<file> rồi gắn vào thư mục hiện tại
                 person, filename = str(p).replace("\\", "/").split("/")[-2:]

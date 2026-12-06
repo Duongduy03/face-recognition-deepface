@@ -1,0 +1,43 @@
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+# Giao diện kiểu shadcn/ui (zinc neutral). CSS bổ sung nằm trong ui.py.
+[theme]
+baseRadius = "0.5rem"
+buttonRadius = "0.375rem"
+font = "Inter, sans-serif"
+codeFont = "ui-monospace, Consolas, monospace"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#18181b"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f4f5"
+textColor = "#09090b"
+borderColor = "#e4e4e7"
+greenColor = "#16a34a"
+redColor = "#dc2626"
+orangeColor = "#d97706"
+blueColor = "#2563eb"
+
+[theme.light.sidebar]
+backgroundColor = "#fafafa"
+secondaryBackgroundColor = "#f4f4f5"
+
+[theme.dark]
+primaryColor = "#fafafa"
+backgroundColor = "#09090b"
+secondaryBackgroundColor = "#18181b"
+textColor = "#fafafa"
+borderColor = "#27272a"
+greenColor = "#22c55e"
+redColor = "#ef4444"
+orangeColor = "#f59e0b"
+blueColor = "#3b82f6"
+
+[theme.dark.sidebar]
+backgroundColor = "#09090b"
+secondaryBackgroundColor = "#18181b"

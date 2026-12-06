@@ -11,6 +11,7 @@
 
     python train_model.py --model ArcFace
     python train_model.py --model ArcFace Facenet512 --db
+    python train_model.py --model ArcFace --person "Tên"   # chỉ cập nhật một người vào .npz có sẵn, không xử lý cả dataset
 """
 import argparse
 import json
@@ -25,7 +26,7 @@ import classifiers
 import vector_db
 from config import (
     BENCH_EMBEDDING, CLASSIFIER_NAMES, DEMO_ALGORITHMS, MODEL_NAMES, OUTPUT_DIR, PIPELINE_FINGERPRINT,
-    RESULTS_DIR, SEED, K, model_path,
+    RESULTS_DIR, SEED, K, model_path, normalize_name,
 )
 from face_pipeline import ensure_face_cache, embed_dataset, load_bench_subset
 from knn_func import KNN
@@ -100,7 +101,26 @@ def recalibrate_db(db_conn, model_name):
     print(f"Ngưỡng Unknown trong DB = {threshold} ({len(X)} vector, {len(set(y))} người)")
 
 
-def train(model_name, faces_df, use_db=False, prune=False):
+def merge_into_npz(model_name, X_new, y_new):
+    """--person: thay vector của những người này trong model_knn_<mô hình>.npz bằng vector mới rồi tính lại ngưỡng
+    Unknown trên toàn bộ file. Không ghi đè bằng X_new vì nó chỉ là một phần dataset."""
+    path = model_path(model_name)
+    if not os.path.exists(path):
+        print(f"Chưa có {path}, bỏ qua file .npz (chạy train_model.py --model {model_name} không kèm --person để tạo)")
+        return
+    with np.load(path, allow_pickle=True) as data:   # đóng file trước khi ghi đè: Windows không cho ghi lên file đang mở
+        X_old, y_old = data["X"], data["y"]
+    keep = ~np.isin(y_old, np.unique(y_new))
+    X = np.concatenate([X_old[keep], X_new])
+    y = np.concatenate([y_old[keep], y_new])
+    threshold = calibrate_threshold(X, y, K)
+    save_model(model_name, X, y, K, threshold)
+    print(f"Đã cập nhật {path}: {len(X_new)} vector mới thay {int((~keep).sum())} vector cũ "
+          f"({len(X)} mẫu, {len(set(y))} người, ngưỡng Unknown = {threshold})")
+
+
+def train(model_name, faces_df, use_db=False, prune=False, partial=False):
+    # partial=True (--person): faces_df chỉ là một phần dataset, nên gộp vào model_knn_*.npz thay vì ghi đè nó
     print(f"\n===== {model_name} =====")
     # Mở kết nối mới ngay trước mỗi lần dùng: embed mất hàng chục phút, Postgres cloud tự ngắt kết nối nhàn rỗi
     # (Neon free: AdminShutdown) nên kết nối mở từ đầu sẽ chết trước khi kịp ghi.
@@ -110,13 +130,18 @@ def train(model_name, faces_df, use_db=False, prune=False):
     X, _ = embed_dataset(model_name, faces_df)
     y = faces_df["person"].to_numpy()
 
-    threshold = calibrate_threshold(X, y, K)
-    save_model(model_name, X, y, K, threshold)
+    if partial:
+        merge_into_npz(model_name, X, y)
+    else:
+        threshold = calibrate_threshold(X, y, K)
+        save_model(model_name, X, y, K, threshold)
     if use_db:
         with vector_db.connect() as db_conn:
             vector_db.ingest(db_conn, model_name, faces_df, X, K, prune=prune)
             print(f"Đã ghi {len(X)} vector vào PostgreSQL (bảng {vector_db._table(model_name)})")
             recalibrate_db(db_conn, model_name)
+    if partial:
+        return
 
     df = pd.DataFrame(X, columns=map(str, range(X.shape[1])))
     df["name"] = y
@@ -137,10 +162,15 @@ def main():
     parser.add_argument("--db-recalibrate", action="store_true",
                         help="Chỉ tính lại ngưỡng Unknown trong DB từ mọi vector đang có ở đó "
                              "(không cần dataset/, không embed, không ghi vector)")
+    parser.add_argument("--person", nargs="+", default=None,
+                        help="Chỉ detect + embed ảnh của những người này, nhanh khi dataset/ lớn. Thay vector của họ trong "
+                             "model_knn_*.npz có sẵn (tính lại ngưỡng) và, nếu có --db, upsert vào DB")
     parser.add_argument("--algo", nargs="+", choices=CLASSIFIER_NAMES, default=None,
                         help=f"Thuật toán phân loại cần train trên {BENCH_EMBEDDING} (mặc định khi không truyền gì: {DEMO_ALGORITHMS}). "
                              "Không dùng chung với --model / --db*")
     args = parser.parse_args()
+    if args.person and args.db_prune:
+        parser.error("--person không đi cùng --db-prune (sẽ xóa khỏi DB mọi người không nằm trong --person)")
     if args.db_prune and not args.db:
         parser.error("--db-prune cần đi kèm --db")
     if args.db_recalibrate and args.db:
@@ -178,15 +208,16 @@ def main():
                 print("Chưa có trong DB, bỏ qua")
         return
 
-    faces_df = ensure_face_cache()
+    people = {normalize_name(p) for p in args.person} if args.person else None
+    faces_df = ensure_face_cache(people=people)
     if faces_df.empty:
-        raise ValueError("Không có ảnh hợp lệ trong dataset/")
+        raise ValueError("Không có ảnh hợp lệ trong dataset/" + (f" cho {sorted(people)}" if people else ""))
     n_undetected = int((faces_df["detected"] == 0).sum())
     print(f"{len(faces_df)} ảnh, {faces_df['person'].nunique()} người "
           f"({n_undetected} ảnh không detect được mặt, dùng nguyên ảnh)")
 
     for model_name in models:
-        train(model_name, faces_df, args.db, prune=args.db_prune)
+        train(model_name, faces_df, args.db, prune=args.db_prune, partial=people is not None)
 
 
 if __name__ == "__main__":

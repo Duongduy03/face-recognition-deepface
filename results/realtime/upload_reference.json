@@ -1,0 +1,86 @@
+[
+ {
+  "image": "external/pins_demo_test/Adriana Lima/Adriana Lima114_17.jpg",
+  "algo": "SVM-linear",
+  "n_faces": 1,
+  "face": 0,
+  "box": [
+   43,
+   0,
+   96,
+   138
+  ],
+  "name": "Adriana Lima",
+  "confidence": 108.3312
+ },
+ {
+  "image": "external/pins_demo_test/Adriana Lima/Adriana Lima114_17.jpg",
+  "algo": "KNN",
+  "n_faces": 1,
+  "face": 0,
+  "box": [
+   43,
+   0,
+   96,
+   138
+  ],
+  "name": "Adriana Lima",
+  "confidence": -0.7065
+ },
+ {
+  "image": "external/pins_demo_test/Josh Radnor/Josh Radnor10_2149.jpg",
+  "algo": "SVM-linear",
+  "n_faces": 1,
+  "face": 0,
+  "box": [
+   0,
+   0,
+   91,
+   120
+  ],
+  "name": "Unknown",
+  "confidence": 108.329
+ },
+ {
+  "image": "external/pins_demo_test/Josh Radnor/Josh Radnor10_2149.jpg",
+  "algo": "KNN",
+  "n_faces": 1,
+  "face": 0,
+  "box": [
+   0,
+   0,
+   91,
+   120
+  ],
+  "name": "Josh Radnor",
+  "confidence": -0.9859
+ },
+ {
+  "image": "external/pins_demo_test/Tom Hardy/Tom Hardy108_1221.jpg",
+  "algo": "SVM-linear",
+  "n_faces": 1,
+  "face": 0,
+  "box": [
+   29,
+   10,
+   183,
+   238
+  ],
+  "name": "Tom Hardy",
+  "confidence": 108.3304
+ },
+ {
+  "image": "external/pins_demo_test/Tom Hardy/Tom Hardy108_1221.jpg",
+  "algo": "KNN",
+  "n_faces": 1,
+  "face": 0,
+  "box": [
+   29,
+   10,
+   183,
+   238
+  ],
+  "name": "Tom Hardy",
+  "confidence": -0.8862
+ }
+]

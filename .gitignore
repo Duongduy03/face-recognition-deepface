@@ -53,3 +53,6 @@ Thumbs.db
 # Debug files
 debug_*.py
 test_*.py
+
+# venv Linux dung cho realtime (docs/realtime)
+.venv-linux/

@@ -88,7 +88,14 @@ Sau khi có kết quả sẽ chạy lại trên toàn bộ 1.774 người (kế 
 ## 5. Cấu trúc project
 
 ```
-├── app.py                  # Giao diện Streamlit: chụp ảnh / nhận diện / so sánh
+├── app.py                  # Giao diện Streamlit: chụp ảnh / nhận diện / nhận diện realtime / so sánh
+├── recognition.py          # Hàm nhận diện và vẽ khung thuần (không Streamlit), dùng chung cho app và realtime
+├── realtime.py             # Lõi realtime: worker thread, tracker IoU, bỏ phiếu
+├── realtime_page.py        # Trang webcam (streamlit-webrtc)
+├── realtime_demo.py        # Chạy lõi realtime offline trên video / video tổng hợp
+├── check_upload_regression.py # Chứng minh trang upload không đổi (--save / --compare)
+├── benchmark_realtime_detector.py # So sánh detector nhanh cho realtime -> results/realtime/
+├── calibrate_live_threshold.py # Đo lại ngưỡng Unknown cho pipeline realtime
 ├── config.py               # Danh sách embedding, đường dẫn, K, seed, DB (nơi khai báo duy nhất)
 ├── face_pipeline.py        # detect, embed, cache khuôn mặt/embedding (dùng chung cho mọi script)
 ├── knn_func.py             # KNN tự cài đặt
@@ -109,7 +116,8 @@ Sau khi có kết quả sẽ chạy lại trên toàn bộ 1.774 người (kế 
 ├── docs/
 │   ├── SO_SANH_THUAT_TOAN.md   # Báo cáo chính: 10 thuật toán
 │   ├── SO_SANH_MO_HINH.md      # Phụ lục: so sánh 9 embedding (62 người LFW)
-│   └── KE_HOACH_DATASET_LON.md # Kế hoạch chạy trên toàn bộ dataset
+│   ├── KE_HOACH_DATASET_LON.md # Kế hoạch chạy trên toàn bộ dataset
+│   └── realtime/               # Kế hoạch từng phase và BAO_CAO_REALTIME.md (nhận diện bằng webcam)
 ├── dataset/<Tên người>/*.jpg   # Ảnh dữ liệu (không đưa lên git)
 ├── output/                 # Model đã train, cache embedding/khuôn mặt (không đưa lên git)
 └── results/                # Kết quả: csv, biểu đồ, ảnh các ca lỗi
@@ -203,6 +211,20 @@ Vào mục **🔍 Nhận diện**, chọn nguồn **Thuật toán phân loại (
 (⭐ SVM-linear, ⭐ KNN) nằm đầu danh sách; thuật toán chưa train có nhãn "(chưa train)" và app hiện lệnh để train. Sau đó tải ảnh
 lên. Hai nguồn còn lại (`File .npz`, PostgreSQL) là KNN theo từng embedding như trước. Mục **📊 So sánh mô hình** có hai thẻ: 10 thuật toán
 (`results/algorithms/`) và phụ lục 9 embedding (`results/`).
+
+### Nhận diện realtime bằng webcam
+
+Mục **🎥 Nhận diện realtime** bật webcam của trình duyệt, tự phát hiện mặt và nhận diện nhiều người cùng lúc (mỗi người một khung
+và một nhãn; người lạ ra "Unknown"). Trang upload ảnh và trang chụp ảnh giữ nguyên.
+
+- **Yêu cầu:** đã train model (`python train_model.py`) và đã cài `streamlit-webrtc`, `av` (có trong `requirements.txt`).
+- **Cách dùng:** `streamlit run app.py` → **🎥 Nhận diện realtime** → chọn thuật toán ở thanh bên (SVM-linear hoặc KNN) → **START** → cho phép
+  camera. Mục "Cài đặt nâng cao" có độ nhạy Unknown, ghi log phiên và các thanh tham số.
+- **Lưu ý:** webcam chỉ chạy trên `localhost` hoặc HTTPS (mở app từ máy khác qua `http://<ip>:8501` bị trình duyệt chặn); nhãn hiện sau khoảng
+  1 giây; chạy bằng CPU; chỉ nguồn "Thuật toán phân loại (ArcFace)". SVM-linear có ngưỡng Unknown rất sát (người quen đôi khi bị Unknown, người lạ
+  lọt vào nhiều hơn KNN); chưa có chống giả mạo.
+- **Báo cáo, số đo và hạn chế:** [docs/realtime/BAO_CAO_REALTIME.md](docs/realtime/BAO_CAO_REALTIME.md). Sau khi sửa `app.py`, `recognition.py` hoặc
+  `detect_faces`, chạy `python check_upload_regression.py --compare` (phải ra OK).
 
 ### Tùy chọn: kho vector PostgreSQL (chỉ cho KNN)
 

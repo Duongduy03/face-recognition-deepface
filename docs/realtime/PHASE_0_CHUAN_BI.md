@@ -1,6 +1,6 @@
 # Phase 0: Chuẩn bị môi trường và đo nền
 
-> **Trạng thái: đã làm xong (2026-11-25), chờ người dùng accept.** Thời lượng dự kiến: **0,5 ngày**. Phase này chỉ cài thư viện, kiểm tra và đo. **Không sửa logic nhận diện.** Kết quả ở mục 7; một mục chưa làm được (webcam trình duyệt) được ghi rõ ở mục 5 và 7.
+> **Trạng thái: làm xong trên máy Linux (2026-11-25); kiểm lại trên Windows (2026-12-06): cài đặt và YuNet đạt, nhưng `app.py` ở HEAD đang lỗi và máy này thiếu model đã train lẫn `external/pins_demo_test/` (xem mục 7b). Chờ người dùng quyết định.** Thời lượng dự kiến: **0,5 ngày**. Phase này chỉ cài thư viện, kiểm tra và đo. **Không sửa logic nhận diện.** Kết quả ở mục 7; một mục chưa làm được (webcam trình duyệt) được ghi rõ ở mục 5 và 7.
 > Tổng quan và lịch: [README.md](README.md). Phase sau: [PHASE_1_DETECTOR.md](PHASE_1_DETECTOR.md).
 
 ## 1. Mục tiêu
@@ -208,6 +208,33 @@ Hai model đã nạp: cùng huấn luyện 5.459 ảnh, 109 người, `pipeline_
 ```bash
 .venv-linux/bin/python -m streamlit run app.py
 ```
+
+## 7b. Kiểm lại trên máy Windows (2026-12-06)
+
+Mục 7 làm trên máy Linux. Lần này kiểm lại trên máy Windows của người dùng (`.venv`, Python 3.12.10, CPU), vì đây là máy chạy app và là nơi Phase 1 đến 4 phải chạy được.
+
+| Mục | Kết quả trên Windows |
+|---|---|
+| Cài `streamlit-webrtc av` vào `.venv` | **Xong.** Thêm: aioice 0.15.1, aiortc 1.17.2, av 19.0.2, cffi, cryptography 51.0.1, dnspython, google-crc32c, ifaddr, pycparser, pyee, pylibsrtp, pyOpenSSL, streamlit-webrtc 0.79.1. **Không gói nào bị đổi** (so `output/freeze_before_win.txt` với `output/freeze_after_win.txt`; hai file không vào git) |
+| Phiên bản hiện có (Windows) | streamlit 1.65.0, tensorflow 2.21.0, tf_keras 2.21.0, keras 3.15.1, deepface 0.0.103, numpy 2.5.3, opencv-python 5.0.0, scikit-learn 1.9.1, protobuf 7.36.2 |
+| `import streamlit_webrtc, av, aiortc` và `import config, numpy, cv2, tensorflow, deepface` | Chạy được |
+| `pip check` | Hai cảnh báo có sẵn từ trước, không do lần cài này: `deepface` và `retina-face` yêu cầu `opencv-contrib-python-headless` mà `.venv` Windows chưa cài. DeepFace vẫn chạy được |
+| `cv2.FaceDetectorYN` và YuNet | Có (OpenCV 5.0.0). Tải được `face_detection_yunet_2023mar.onnx` (232.589 byte), build 1,9 giây. Có cảnh báo `setPreferableTarget ... new graph engine` như trên Linux |
+| Đo nền (8 ảnh trong `dataset/` ép về 640x480; `external/pins_demo_test/` không có trên máy này) | detect RetinaFace **trung vị 1.204 ms, p95 1.258 ms**; embed ArcFace **trung vị 127 ms**. Nhanh hơn máy Linux (2.916 ms) và khớp khoảng 1,2 s mà README mục 3 ghi cho i5-1135G7. Vẫn chậm hơn mục tiêu realtime khoảng 20 lần |
+
+### Ba vấn đề chặn việc "đã làm xong" trên máy này
+
+1. **`app.py` ở HEAD (`c1b82d0`) không chạy được.** Chạy bằng `streamlit.testing.v1.AppTest` báo `NameError: name 'main' is not defined`. Nguyên nhân: file `app.py` của `969f5b4` (giao diện kiểu shadcn) không còn hàm `main()` nhưng vẫn kết thúc bằng `if __name__ == "__main__": main()`; `page_nhan_dien_sidebar` dùng biến `choice` chưa khai báo; `_recognize_upload` dùng `use_algo`, `algo_model`, `algo_meta` không được truyền vào; `page_nhan_dien` đọc `knn_model.threshold` ngay cả khi nguồn là thuật toán (lúc đó `knn_model = None`). Bản `2847bf0` (và `21bdc21`, lúc Phase 0 làm xong trên Linux) còn `main()` và chạy được. Vì vậy tiêu chí "app cũ chạy đủ 3 trang" **không đúng ở HEAD hiện tại**. Chưa sửa vì ngoài phạm vi Phase 0 (không sửa logic) và có thể là phần việc đang dở của nhánh `ui-restyle`.
+2. **Chưa có model đã train trên máy này.** `output/` chỉ có `model_knn_{ArcFace,Facenet512,VGG-Face}.npz` (kiểu cũ), không có `model_ArcFace_SVM-linear.joblib` và `model_ArcFace_KNN.npz` mà điều kiện đầu vào (mục 3) yêu cầu.
+3. **Chưa có `external/pins_demo_test/`** (thư mục `external/` trống). Thiếu nó thì không tái tạo được 3 ảnh tham chiếu (mục 7) và không đo được độ chính xác ở Phase 1.
+
+**Đã sửa vấn đề 1 (2026-12-06, theo yêu cầu của người dùng):** khôi phục `main()` trong `app.py` (radio 3 trang + `ui.sidebar_brand()`), `page_nhan_dien` khởi tạo `algo_model = algo_meta = None` cho nhánh KNN và không đọc `knn_model.threshold` khi dùng thuật toán, `_recognize_upload` nhận thêm `algo_model`, `algo_meta` và tự suy ra `use_algo`. Kiểm bằng `AppTest`: cả 3 trang dựng không exception, không lỗi. Nhánh "Thuật toán phân loại" chưa kiểm được vì máy này chưa có model đã train (vấn đề 2).
+
+**Đã xử lý vấn đề 2 (2026-12-06):** chạy `python train_model.py` trên máy Windows. Tạo `output/model_ArcFace_SVM-linear.joblib` (23,6 MB) và `output/model_ArcFace_KNN.npz` (11,3 MB), 5.480 ảnh / 109 người (máy Linux là 5.459 ảnh vì cache khuôn mặt ở đây có thêm 21 ảnh), embed thêm 2.330 ảnh chưa có trong cache. Ngưỡng Unknown: SVM-linear 108,3294 (giống Linux), KNN -0,9904 (Linux -0,9901). Trang "🔍 Nhận diện" nguồn "Thuật toán phân loại" nạp được cả hai, không lỗi; `predict_name_with_algo` chạy được (thử trên một ảnh trong `dataset/`, chỉ kiểm đường chạy, không đo độ chính xác).
+
+**Vấn đề 3 chưa xử lý được:** `external/pins_demo_test/` chỉ tạo được từ bộ Kaggle `hereisburak/pins-face-recognition` (cần tải vào `external/pins/`). Máy này không có Kaggle CLI, `kagglehub` hay thông tin đăng nhập Kaggle.
+
+`results/realtime/upload_reference.json` (đo trên Linux) vẫn còn trong repo, nhưng chưa tái tạo được trên máy này vì hai thiếu sót sau cùng.
 
 ## 8. Điểm dừng
 

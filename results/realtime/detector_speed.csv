@@ -1,0 +1,19 @@
+detector,frame_kind,n_runs,median_ms,p95_ms,mean_faces,status
+yunet,1 mat,30,17.1,19.0,1.0,ok
+yunet,2 mat,30,17.2,19.1,2.0,ok
+yunet,3 mat,30,14.4,15.3,3.0,ok
+opencv,1 mat,0,,,,"unavailable: ValueError: opencv detector requires cv2.CascadeClassifier, which is not available in opencv 5.0.0. Please install the contrib package using 'pip install opencv-c"
+opencv,2 mat,0,,,,"unavailable: ValueError: opencv detector requires cv2.CascadeClassifier, which is not available in opencv 5.0.0. Please install the contrib package using 'pip install opencv-c"
+opencv,3 mat,0,,,,"unavailable: ValueError: opencv detector requires cv2.CascadeClassifier, which is not available in opencv 5.0.0. Please install the contrib package using 'pip install opencv-c"
+ssd,1 mat,0,,,,"unavailable: ValueError: Ssd requires opencv-python < 5 but you have 5.0.0, because opencv 5 does not support caffe models anymore. Please install it using 'pip install ""openc"
+ssd,2 mat,0,,,,"unavailable: ValueError: Ssd requires opencv-python < 5 but you have 5.0.0, because opencv 5 does not support caffe models anymore. Please install it using 'pip install ""openc"
+ssd,3 mat,0,,,,"unavailable: ValueError: Ssd requires opencv-python < 5 but you have 5.0.0, because opencv 5 does not support caffe models anymore. Please install it using 'pip install ""openc"
+fastmtcnn,1 mat,0,,,,"unavailable: ImportError: FastMtcnn is an optional detector, ensure the library is installed. Please install using 'pip install facenet-pytorch'"
+fastmtcnn,2 mat,0,,,,"unavailable: ImportError: FastMtcnn is an optional detector, ensure the library is installed. Please install using 'pip install facenet-pytorch'"
+fastmtcnn,3 mat,0,,,,"unavailable: ImportError: FastMtcnn is an optional detector, ensure the library is installed. Please install using 'pip install facenet-pytorch'"
+centerface,1 mat,30,252.2,261.4,1.0,ok
+centerface,2 mat,30,258.5,267.8,2.0,ok
+centerface,3 mat,30,286.0,306.7,3.0,ok
+retinaface,1 mat,30,1488.5,1612.6,1.0,ok
+retinaface,2 mat,30,1540.9,1619.4,2.0,ok
+retinaface,3 mat,30,1541.0,1626.8,3.0,ok

@@ -75,6 +75,28 @@ UNAVAILABLE_MODELS = {
 }
 
 DETECTOR_BACKEND = "retinaface"
+# Detector dùng cho realtime (nhanh hơn RetinaFace nhiều). Giá trị tạm theo kế hoạch; chốt sau khi đo ở
+# docs/realtime/PHASE_1_DETECTOR.md. KHÔNG phải pipeline đã train model: DETECTOR_BACKEND và PIPELINE_FINGERPRINT giữ nguyên.
+REALTIME_DETECTOR = "yunet"
+
+# =========================
+# REALTIME (docs/realtime/PHASE_2_LOI_REALTIME.md mục 5.1). Giá trị mặc định chỉ là điểm xuất phát, Phase 4 chỉnh bằng số đo thật.
+# =========================
+RT_DETECT_WIDTH = 640         # thu nhỏ frame về độ rộng này trước khi detect (giữ tỉ lệ); toạ độ quy đổi về frame gốc
+RT_MIN_FACE = 60              # cạnh nhỏ nhất của khung (px, trên frame gốc); nhỏ hơn thì bỏ qua
+RT_EMBED_EVERY_S = 1.5        # làm mới nhãn của một track sau ngần này giây
+RT_MAX_EMBEDS_PER_CYCLE = 1   # số mặt tối đa được embed trong mỗi vòng của worker (chặn độ trễ khi có nhiều mặt)
+RT_VOTE_LEN = 5               # số kết quả gần nhất dùng bỏ phiếu
+RT_MIN_VOTES = 2              # cần ít nhất ngần này phiếu cùng tên mới hiển thị nhãn
+RT_IOU_MATCH = 0.3            # ngưỡng IoU để coi hai khung là cùng một mặt
+RT_MAX_AGE_S = 1.0            # track không khớp quá ngần này giây thì xoá
+RT_BOX_SMOOTH = 0.6           # hệ số làm mượt khung (EMA): box = a * box_cũ + (1 - a) * box_mới
+# Độ lệch cộng vào ngưỡng Unknown của model (meta["threshold"], thang độ tin cậy của từng thuật toán) CHỈ khi nhận diện realtime;
+# trang upload không dùng. Dương = ngưỡng cao hơn = nhiều Unknown hơn, ít người lạ lọt vào. 0 = dùng nguyên ngưỡng của model.
+# Đề xuất đo ở docs/realtime/PHASE_4_TINH_CHINH.md mục 7.4 (SVM-linear +0.0002, KNN +0.0076) CHƯA áp dụng vì chưa thử webcam thật.
+RT_THRESHOLD_OFFSET = {"SVM-linear": 0.0, "KNN": 0.0}
+# Biên độ và bước của thanh "Độ nhạy Unknown" trên trang realtime: {thuật toán: (biên độ, bước)}; thuật toán khác dùng (0.2, 0.01)
+RT_THRESHOLD_SLIDER = {"SVM-linear": (0.002, 0.0001), "KNN": (0.1, 0.005)}
 
 # =========================
 # SO SÁNH 10 THUẬT TOÁN PHÂN LOẠI (xem docs/SO_SANH_THUAT_TOAN.md)

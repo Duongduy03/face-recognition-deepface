@@ -1,0 +1,161 @@
+{
+ "entries": [
+  {
+   "image": "Adriana Lima/Adriana Lima0_0.jpg",
+   "algo": "SVM-linear",
+   "n_faces": 1,
+   "faces": [
+    {
+     "box": [
+      63,
+      22,
+      446,
+      621
+     ],
+     "name": "Adriana Lima",
+     "confidence": 108.330996
+    }
+   ]
+  },
+  {
+   "image": "Adriana Lima/Adriana Lima0_0.jpg",
+   "algo": "KNN",
+   "n_faces": 1,
+   "faces": [
+    {
+     "box": [
+      63,
+      22,
+      446,
+      621
+     ],
+     "name": "Adriana Lima",
+     "confidence": -0.030947
+    }
+   ]
+  },
+  {
+   "image": "Josh Radnor/Josh Radnor0_2147.jpg",
+   "algo": "SVM-linear",
+   "n_faces": 1,
+   "faces": [
+    {
+     "box": [
+      28,
+      17,
+      58,
+      83
+     ],
+     "name": "Josh Radnor",
+     "confidence": 108.330402
+    }
+   ]
+  },
+  {
+   "image": "Josh Radnor/Josh Radnor0_2147.jpg",
+   "algo": "KNN",
+   "n_faces": 1,
+   "faces": [
+    {
+     "box": [
+      28,
+      17,
+      58,
+      83
+     ],
+     "name": "Josh Radnor",
+     "confidence": -0.107016
+    }
+   ]
+  },
+  {
+   "image": "Tom Hardy/Tom Hardy0_1213.jpg",
+   "algo": "SVM-linear",
+   "n_faces": 1,
+   "faces": [
+    {
+     "box": [
+      26,
+      11,
+      102,
+      138
+     ],
+     "name": "Tom Hardy",
+     "confidence": 108.33062
+    }
+   ]
+  },
+  {
+   "image": "Tom Hardy/Tom Hardy0_1213.jpg",
+   "algo": "KNN",
+   "n_faces": 1,
+   "faces": [
+    {
+     "box": [
+      26,
+      11,
+      102,
+      138
+     ],
+     "name": "Tom Hardy",
+     "confidence": -0.896788
+    }
+   ]
+  },
+  {
+   "image": "multi:Tom Hardy+Adriana Lima",
+   "algo": "SVM-linear",
+   "n_faces": 2,
+   "faces": [
+    {
+     "box": [
+      365,
+      12,
+      247,
+      334
+     ],
+     "name": "Adriana Lima",
+     "confidence": 108.330979
+    },
+    {
+     "box": [
+      58,
+      30,
+      238,
+      322
+     ],
+     "name": "Tom Hardy",
+     "confidence": 108.330566
+    }
+   ]
+  },
+  {
+   "image": "multi:Tom Hardy+Adriana Lima",
+   "algo": "KNN",
+   "n_faces": 2,
+   "faces": [
+    {
+     "box": [
+      365,
+      12,
+      247,
+      334
+     ],
+     "name": "Adriana Lima",
+     "confidence": -0.18993
+    },
+    {
+     "box": [
+      58,
+      30,
+      238,
+      322
+     ],
+     "name": "Tom Hardy",
+     "confidence": -0.903607
+    }
+   ]
+  }
+ ],
+ "draw_sha1": "ecc25ab02ecd9c25a2bfaa0ee9b22fa22f66a301"
+}

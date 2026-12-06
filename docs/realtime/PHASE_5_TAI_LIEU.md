@@ -1,6 +1,6 @@
 # Phase 5: Hoàn thiện tài liệu
 
-> **Trạng thái: chưa làm.** Thời lượng: **0,5 ngày**. Chỉ viết và cập nhật tài liệu, không đổi logic.
+> **Trạng thái (2026-12-06): đã xong và được người dùng accept. Báo cáo ghi rõ phần chưa đo (kịch bản webcam S1 đến S10, ảnh chụp) thay vì điền số.** Thời lượng: **0,5 ngày**. Chỉ viết và cập nhật tài liệu, không đổi logic.
 > Cần xong: [Phase 4](PHASE_4_TINH_CHINH.md) (có số đo và giá trị mặc định cuối). Tổng quan: [README.md](README.md).
 
 ## 1. Mục tiêu
@@ -91,11 +91,11 @@ Chỉ sửa các đoạn liên quan; không viết lại những phần khác c�
 
 ## 5. Tiêu chí hoàn thành
 
-- [ ] `docs/realtime/BAO_CAO_REALTIME.md` đủ 13 mục, không có ô số liệu trống không giải thích.
-- [ ] `README.md`, `CLAUDE.md`, `docs/SO_SANH_THUAT_TOAN.md` đã cập nhật đúng phần.
-- [ ] Các file phase đã điền kết quả và đổi trạng thái; bảng ở README thư mục này đầy đủ.
-- [ ] Mọi lệnh trong mục "Tái lập" chạy đúng như viết (Claude chạy thử hoặc người dùng xác nhận).
-- [ ] Trang upload vẫn đúng.
+- [x] `docs/realtime/BAO_CAO_REALTIME.md` đủ 13 mục; các ô chưa đo ghi "chưa có" kèm lý do (mục 7).
+- [x] `README.md`, `CLAUDE.md`, `docs/SO_SANH_THUAT_TOAN.md` đã cập nhật đúng phần.
+- [x] Các file phase đã điền kết quả (phần chưa làm ghi rõ); bảng ở README thư mục này đã cập nhật.
+- [ ] Mọi lệnh trong mục "Tái lập" chạy đúng như viết: đã chạy riêng từng lệnh, chưa chạy chuỗi liền; người dùng chưa xác nhận.
+- [x] Trang upload vẫn đúng ở mức `--compare` OK, gồm chạy thật 2 nhánh upload; upload tay xác nhận lại: chưa.
 
 ## 6. Rủi ro
 
@@ -109,11 +109,14 @@ Chỉ sửa các đoạn liên quan; không viết lại những phần khác c�
 
 | Mục | Giá trị |
 |---|---|
-| Ngày làm | |
-| File đã tạo | |
-| File đã sửa | |
-| Lệnh tái lập đã chạy thử | |
-| Người đọc và accept | |
+| Ngày làm | 2026-12-06 |
+| File đã tạo | `docs/realtime/BAO_CAO_REALTIME.md` (13 mục). Không tạo ảnh chụp màn hình và biểu đồ FPS (mục tuỳ chọn: người dùng chưa gửi ảnh chụp; chưa vẽ `fps_vs_faces.png`) |
+| File đã sửa | `README.md` (mục "Nhận diện realtime bằng webcam" và cây thư mục), `CLAUDE.md` (trạng thái, lệnh, kiến trúc, bẫy), `docs/SO_SANH_THUAT_TOAN.md` (một đoạn ở mục 8, không đổi số cũ), các file `PHASE_*.md` và `README.md` của thư mục này (điền kết quả, bỏ số dòng lỗi thời trong mọi file docs/realtime) |
+| Sửa mã trong phase này | **Có, ngoài kế hoạch** (phase chỉ định không đổi logic), vì người dùng chạy app thật và gặp hai lỗi: `classifiers.scores` (nhận KNN bằng giao diện), `app.py` (truyền `source` cho `_recognize_upload`), `realtime.py` (không bỏ phiếu khi bộ phân loại lỗi), `realtime_page.py` (cảnh báo), `check_upload_regression.py` (chạy thật các nhánh trang upload). Xem [BAO_CAO](BAO_CAO_REALTIME.md) mục 9.2 |
+| Lệnh tái lập đã chạy thử | Đã chạy riêng từng lệnh trong quá trình làm (selftest, benchmark detector, calibrate, realtime_demo có và không tracking, `--compare`); chưa chạy lại cả chuỗi từ đầu. `--compare` chạy lại sau khi sửa lỗi: OK |
+| Số dòng lỗi thời | Đã bỏ khỏi docs/realtime (chỉ giữ tên hàm, tên file) |
+| Tiêu chí chưa đạt | Số liệu kịch bản S1 đến S10 (mục 7 của báo cáo ghi "chưa có"); ảnh chụp minh hoạ; upload tay xác nhận lại sau khi sửa lỗi; giá trị mặc định cuối chưa chỉnh theo webcam |
+| Người đọc và accept | Người dùng, 2026-12-06 (kết thúc dự án realtime; các mục chưa đạt ở dòng trên vẫn tồn đọng) |
 
 ## 8. Điểm dừng
 

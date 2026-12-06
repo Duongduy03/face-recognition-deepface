@@ -1,0 +1,2 @@
+algo,n_faces,seconds,display_fps,worker_fps,detect_ms_median,detect_ms_p95,embed_ms_median,time_to_label_s_median,time_to_label_s_p95,label_accuracy,flicker_per_min,flicker_per_track,id_switches,appearances,unlabeled_appearances,wrong_unknown_frames,labeled_face_frames,unmatched_result_frames,result_lag_ms_median,frames_dropped,worker_cycles,worker_thread_leaked,error
+KNN,1,30.0,25.0,19.13,13.6,16.1,165.4,0.37,0.4,0.9533,0.0,0.0,0,4,0,28,600,77,47.0,64,30,False,

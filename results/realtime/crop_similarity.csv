@@ -1,0 +1,3 @@
+detector,n_images,n_ref_found,detect_rate_on_ref_found,cosine_median,cosine_p5,cosine_mean,crop_shape_median
+yunet,100,100,0.96,0.9245,0.8233,0.9147,157x119
+centerface,100,100,1.0,0.9244,0.7898,0.9037,148x114

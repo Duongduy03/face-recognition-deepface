@@ -1,6 +1,6 @@
 # Phase 1: Chọn detector nhanh và đo độ chính xác
 
-> **Trạng thái: chưa làm.** Thời lượng: **1 ngày** (nhánh 1B, nếu phải train lại, thêm 0,5 đến 1 ngày).
+> **Trạng thái (2026-12-06): đã làm bước 1 đến 4 và phần C của bước 5; chưa đo được độ chính xác (bước 5 phần B) vì thiếu `external/pins_demo_test/`, nên chưa chốt detector (xem mục 7).** Thời lượng: **1 ngày** (nhánh 1B, nếu phải train lại, thêm 0,5 đến 1 ngày).
 > Cần xong: [Phase 0](PHASE_0_CHUAN_BI.md). Phase sau: [PHASE_2_LOI_REALTIME.md](PHASE_2_LOI_REALTIME.md). Tổng quan: [README.md](README.md).
 
 ## 1. Mục tiêu
@@ -28,7 +28,7 @@ Kết thúc phase: chọn được detector cho realtime (dự kiến YuNet), c�
 
 ## 4. Vì sao đo trên `external/pins_demo_test/` mà không dùng `dataset/`
 
-`train_model.py:68` (`train_algorithm`) fit mô hình trên **toàn bộ** 5.459 ảnh của tập con 109 người. Ảnh trong `dataset/` vì thế đã nằm trong dữ liệu train, đo trên đó sẽ cho độ chính xác cao giả. `external/pins_demo_test/` gồm 10 ảnh mỗi người của 105 người Pins, tách ra từ lúc chuẩn bị dữ liệu (`prepare_pins.py`) và chưa từng được đưa vào train. Đây là tập kiểm tra đúng, và giống tình huống thật (người đã biết, ảnh mới).
+`train_model.py` (`train_algorithm`) fit mô hình trên **toàn bộ** 5.459 ảnh của tập con 109 người. Ảnh trong `dataset/` vì thế đã nằm trong dữ liệu train, đo trên đó sẽ cho độ chính xác cao giả. `external/pins_demo_test/` gồm 10 ảnh mỗi người của 105 người Pins, tách ra từ lúc chuẩn bị dữ liệu (`prepare_pins.py`) và chưa từng được đưa vào train. Đây là tập kiểm tra đúng, và giống tình huống thật (người đã biết, ảnh mới).
 
 Lưu ý: tên thư mục trong `external/pins_demo_test/` phải khớp tên lớp của model (một số tên viết thường, ví dụ `alycia dabnem carey`). Script bỏ qua người không có trong `model.classes_` và in số người bị bỏ.
 
@@ -38,7 +38,7 @@ Có sẵn một lần đánh giá trước trên tập này: `external/demo_test
 
 ### Bước 1. Thêm tham số `backend` cho `detect_faces`
 
-Sửa `face_pipeline.py:45` (hiện: `detect_faces(bgr_image, drop_undetected=True)`):
+Sửa `face_pipeline.py` (hiện: `detect_faces(bgr_image, drop_undetected=True)`):
 
 ```python
 def detect_faces(bgr_image, drop_undetected=True, backend=None):
@@ -55,7 +55,7 @@ Chỉ đổi một dòng và chữ ký. Mọi nơi đang gọi `detect_faces(img
 
 ### Bước 2. Thêm hằng số vào `config.py`
 
-Cạnh `DETECTOR_BACKEND` (`config.py:77`):
+Cạnh `DETECTOR_BACKEND` (`config.py`):
 
 ```python
 # Detector dùng cho realtime (nhanh hơn RetinaFace nhiều). Chọn sau khi đo ở docs/realtime/PHASE_1_DETECTOR.md.
@@ -77,7 +77,7 @@ python benchmark_realtime_detector.py \
 # tuỳ chọn: --skip-speed  --skip-accuracy  --no-crops
 ```
 
-Quy ước: `import config` trước `deepface` (như các script khác). Dùng `imread_unicode`. Đọc model bằng `classifiers.load(classifiers.model_file(algo, BENCH_EMBEDDING))`, embed bằng `embed_face(face_bgr, BENCH_EMBEDDING)`, tính độ tin cậy bằng `classifiers.scores` và ngưỡng `meta["threshold"]` giống `predict_name_with_algo` (`app.py:201`). Detector không build được (ví dụ `centerface` thiếu trọng số) thì ghi `unavailable` vào bảng và đi tiếp, không làm script dừng.
+Quy ước: `import config` trước `deepface` (như các script khác). Dùng `imread_unicode`. Đọc model bằng `classifiers.load(classifiers.model_file(algo, BENCH_EMBEDDING))`, embed bằng `embed_face(face_bgr, BENCH_EMBEDDING)`, tính độ tin cậy bằng `classifiers.scores` và ngưỡng `meta["threshold"]` giống `predict_name_with_algo` (`app.py`). Detector không build được (ví dụ `centerface` thiếu trọng số) thì ghi `unavailable` vào bảng và đi tiếp, không làm script dừng.
 
 **Phần A: tốc độ** (`detector_speed.csv`)
 - Tạo khung hình giả lập webcam 640x480 từ ảnh Pins: khung 1 mặt (một ảnh giữ tỉ lệ, đặt giữa nền xám), khung 2 mặt và khung 3 mặt (2 hoặc 3 ảnh xếp ngang, cao 360 px).
@@ -151,44 +151,64 @@ Sau bước 1 (đã sửa `detect_faces`): chạy `streamlit run app.py`, upload
 
 | Detector | 1 mặt: trung vị | 1 mặt: p95 | 2 mặt: trung vị | 3 mặt: trung vị | Ghi chú |
 |---|---|---|---|---|---|
-| retinaface | | | | | mốc |
-| yunet | | | | | |
-| opencv | | | | | |
-| ssd | | | | | |
-| fastmtcnn | | | | | |
-| centerface | | | | | |
+Đo ngày 2026-12-06 trên máy Windows (CPU), 30 lần mỗi loại khung, 5 khung khác nhau xoay vòng, khung dựng từ ảnh trong `dataset/` (chưa có `external/pins_demo_test/`). File: `results/realtime/detector_speed.csv`. Cột "mặt tìm thấy" là số mặt trung bình trên mỗi khung (đúng bằng số mặt đã đặt vào khung).
+
+| Detector | 1 mặt: trung vị | 1 mặt: p95 | 2 mặt: trung vị | 3 mặt: trung vị | Ghi chú |
+|---|---|---|---|---|---|
+| retinaface | 1.489 | 1.613 | 1.541 | 1.541 | mốc; tìm đủ 1/2/3 mặt |
+| yunet | **17,1** | 19,0 | 17,2 | 14,4 | nhanh hơn RetinaFace khoảng 87 lần; tìm đủ mặt |
+| centerface | 252 | 261 | 259 | 286 | tìm đủ mặt nhưng gấp 4 đến 5 lần mục tiêu 60 ms |
+| opencv | | | | | **unavailable**: cần `cv2.CascadeClassifier`, OpenCV 5.0.0 không có (cần gói contrib) |
+| ssd | | | | | **unavailable**: cần `opencv-python < 5` (OpenCV 5 bỏ hỗ trợ Caffe) |
+| fastmtcnn | | | | | **unavailable**: cần `pip install facenet-pytorch` (chưa cài, không tự cài thêm) |
 
 ### 7.2 Độ chính xác trên `external/pins_demo_test/` (SVM-linear)
 
-| Detector | n ảnh | detect_rate | top1_acc_detected | top1_acc_all | unknown_rate | Chênh so với RetinaFace (điểm %) |
-|---|---|---|---|---|---|---|
-| retinaface | | | | | | 0 |
-| yunet | | | | | | |
-| ... | | | | | | |
+**Chưa đo.** Thư mục `external/pins_demo_test/` không có trên máy này (cần tải bộ Kaggle Pins, xem [PHASE_0](PHASE_0_CHUAN_BI.md) mục 7b). Script `benchmark_realtime_detector.py` tự bỏ qua phần B khi thiếu thư mục, và cố ý không đo trên `dataset/`: model đã train trên các ảnh đó (qua crop RetinaFace) nên số sẽ cao giả và nghiêng về RetinaFace. Khi có dữ liệu, chạy `python benchmark_realtime_detector.py --skip-speed --no-crops --detectors yunet centerface retinaface --per-person 3` để điền bảng này (cột: n ảnh, detect_rate, top1_acc_detected, top1_acc_all, unknown_rate, chênh so với RetinaFace).
+
+**Bổ sung (2026-12-06, trong Phase 4): đo bằng phương án thay thế.** `calibrate_live_threshold.py` chia 80/20 tập con 109 người, train mô hình tạm trên 80%, chạy 1.096 ảnh còn lại (chưa từng train) qua RetinaFace (crop trong cache) và qua YuNet. Chỉ so RetinaFace với YuNet, chưa đo CenterFace; mô hình tạm có ít dữ liệu hơn model thật.
+
+| Detector | n ảnh | detect_rate | top1_acc_detected | top1_acc_all | Chênh so với RetinaFace (điểm %) |
+|---|---|---|---|---|---|
+| retinaface, SVM-linear | 1.096 | 1,000 | 0,990 | 0,990 | 0 |
+| yunet, SVM-linear | 1.096 | 0,961 | 0,984 | 0,945 | **-4,5** |
+| retinaface, KNN | 1.096 | 1,000 | 0,984 | 0,984 | 0 |
+| yunet, KNN | 1.096 | 0,961 | 0,983 | 0,944 | **-3,9** |
+
+Theo bảng quyết định ở bước 6, YuNet nominally không đạt (tụt trên 3 điểm, tìm thấy mặt dưới 97%). Nhưng phần tụt đến từ 43 ảnh bị sót mặt, còn trên ảnh tìm thấy mặt thì độ chính xác gần bằng RetinaFace (tụt 0,6 điểm với SVM-linear, 0,1 điểm với KNN), nên model không bị lệch vì crop YuNet. Với video, khung bị sót chỉ làm nhãn chậm vài trăm ms. Quyết định vẫn là của người dùng; mình không khuyến nghị làm nhánh 1B. Chi tiết: [PHASE_4](PHASE_4_TINH_CHINH.md) mục 7.6.
 
 ### 7.3 Độ chính xác (KNN) và tương đồng crop
 
-| Detector | top1_acc_all (KNN) | Cosine crop so với RetinaFace: trung vị | Phân vị 5% |
-|---|---|---|---|
-| yunet | | | |
-| ... | | | |
+Độ chính xác KNN: **chưa đo** (cùng lý do mục 7.2).
+
+Tương đồng crop (phần C, không cần nhãn): 100 ảnh rải đều trong tập con 109 người của `dataset/`, cosine giữa embedding ArcFace của crop RetinaFace và crop của detector nhanh trên cùng ảnh. File: `crop_similarity.csv`, `crops_compare.jpg` (12 ảnh; `*.jpg` bị `.gitignore` nên file ảnh chỉ có trên máy). RetinaFace tìm thấy mặt ở cả 100 ảnh. Ảnh Pins/LFW trong `dataset/` đa phần đã là ảnh chụp gần mặt, dễ hơn khung webcam.
+
+| Detector | Tỉ lệ tìm thấy mặt (trên 100 ảnh) | Cosine so với RetinaFace: trung vị | Phân vị 5% | Trung bình | Kích thước crop (trung vị; RetinaFace 161x119) |
+|---|---|---|---|---|---|
+| yunet | 96% | 0,9245 | 0,8233 | 0,9147 | 157x119 |
+| centerface | 100% | 0,9244 | 0,7898 | 0,9037 | 148x114 |
+
+Nhìn bằng mắt (`crops_compare.jpg`): crop YuNet và CenterFace cùng vùng mặt, cùng căn chỉnh xoay như RetinaFace, không có viền đen thêm; khác chủ yếu ở độ phủ trán và cằm vài điểm ảnh. Cosine trung vị 0,92 nghĩa là embedding gần nhau nhưng không trùng, nên model đã train trên crop RetinaFace có thể lệch một chút: chưa biết lệch bao nhiêu khi nhận diện cho đến khi đo được độ chính xác (mục 7.2).
 
 ### 7.4 Quyết định
 
+Chưa quyết định được: điều kiện nhánh A cần `top1_acc_all` (mục 7.2) mà chưa đo. Dữ kiện hiện có:
+
 | Mục | Giá trị |
 |---|---|
-| Detector chọn cho realtime | |
-| Nhánh (A, B hay C/1B) | |
-| Lý do (dẫn số từ bảng trên) | |
-| Người accept, ngày | |
+| Đạt tốc độ (≤ 60 ms/khung 640x480) | Chỉ YuNet (14 đến 17 ms). CenterFace 252 đến 286 ms, RetinaFace khoảng 1,5 s |
+| Tìm thấy mặt (≥ 97%) | YuNet 96% trên 100 ảnh dễ: sát và hơi dưới ngưỡng 97%, mẫu nhỏ (1 ảnh = 1 điểm %) nên chưa kết luận |
+| Độ chính xác (không tụt quá 3 điểm) | Đã đo ở Phase 4 trên ảnh chưa train (mô hình tạm 80%): tụt 4,5 (SVM-linear) và 3,9 điểm (KNN), toàn bộ do ảnh bị sót mặt (xem bảng bổ sung ở mục 7.2) |
+| Đề xuất tạm | Giữ `config.REALTIME_DETECTOR = "yunet"` (đã đặt sẵn), chờ số độ chính xác để xác nhận nhánh A hoặc chuyển nhánh 1B |
+| Quyết định của người dùng (2026-12-06) | **Dùng YuNet, sang Phase 2**, dù chưa đo độ chính xác. Rủi ro còn mở: crop YuNet khác RetinaFace nên model có thể lệch; Phase 2 đã thấy dấu hiệu ở SVM-linear (nhiều "Unknown" sai, xem [PHASE_2](PHASE_2_LOI_REALTIME.md) mục 8). Cần đo `top1_acc_all` khi có `external/pins_demo_test/`; nếu tụt hơn 3 điểm thì làm nhánh 1B |
 
 ## 8. Tiêu chí hoàn thành
 
-- [ ] `detect_faces(..., backend=None)` hoạt động; trang upload cho kết quả y như bảng tham chiếu Phase 0.
-- [ ] `results/realtime/detector_speed.csv`, `detector_compare.csv`, `crop_similarity.csv`, `crops_compare.jpg` đã tạo.
-- [ ] Các bảng 7.1 đến 7.4 đã điền.
-- [ ] `config.REALTIME_DETECTOR` đúng với quyết định.
-- [ ] Không file nào trong `output/model_ArcFace_*` bị ghi đè.
+- [x] `detect_faces(..., backend=None)` hoạt động. Kiểm: `detect_faces(img)` và `detect_faces(img, backend="retinaface")` trả cùng khung và cùng crop (từng điểm ảnh) trên 2 ảnh. Chưa so với bảng tham chiếu Phase 0 qua trang upload vì máy này không có ảnh Pins (xem [PHASE_0](PHASE_0_CHUAN_BI.md) mục 7b).
+- [ ] `results/realtime/detector_speed.csv`, `crop_similarity.csv`, `crops_compare.jpg` đã tạo; **`detector_compare.csv` chưa có** (thiếu dữ liệu test).
+- [ ] Các bảng 7.1 và 7.3 (phần crop) đã điền; 7.2, 7.3 (độ chính xác) và 7.4 chưa.
+- [x] `config.REALTIME_DETECTOR = "yunet"` (giá trị tạm, chờ quyết định).
+- [x] Không file nào trong `output/model_ArcFace_*` bị ghi đè (Phase 1 không train, không ghi vào `output/`).
 
 ## 9. Rủi ro
 

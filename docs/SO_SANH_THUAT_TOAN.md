@@ -301,6 +301,8 @@ Cột cuối không phụ thuộc cách đặt ngưỡng: chọn ngưỡng sao c
 (Random Forest ~0,8 GB và Extra Trees ~1,6 GB); chưa train thì app ghi "(chưa train)" kèm lệnh. Với Decision Tree, Gaussian NB và LDA app cảnh báo rằng ngưỡng Unknown gần như vô hiệu (mục 7.1).
 Trang **So sánh mô hình** hiển thị các bảng và biểu đồ của báo cáo này. Kho vector PostgreSQL + pgvector chỉ có ý nghĩa với KNN và không áp dụng cho các thuật toán khác.
 
+**Chế độ realtime (webcam).** App còn có mục **🎥 Nhận diện realtime** (detector YuNet, có tracking). Số FPS trong báo cáo này là FPS xử lý **ảnh tĩnh** bằng RetinaFace; FPS realtime là cấu hình khác (detector nhanh, tracking, chỉ embed mặt mới), nên **không so trực tiếp hai con số**. Chi tiết và số đo: [realtime/BAO_CAO_REALTIME.md](realtime/BAO_CAO_REALTIME.md).
+
 **Kiểm tra thủ công một lần** (script `output/phase5_check.py`, **không nằm trong repo nên không tái lập bằng lệnh có sẵn**): 40 ảnh của người đã quen nhưng chưa từng nằm trong tập train
 (`external/pins_demo_test/`, 1 ảnh mỗi người), đi qua đúng hàm nhận diện của app. SVM tuyến tính nhận đúng 38/40 (95,0%), 2 ảnh bị loại Unknown, 0 nhận nhầm; KNN đúng 36/40 (90,0%), 3 ảnh Unknown, 1 nhận nhầm.
 Mẫu quá nhỏ (1 ảnh = 2,5 điểm phần trăm) nên **không dùng để kết luận thuật toán nào tốt hơn**. Chạy thật trong app: tải một ảnh Robert De Niro chưa từng thấy, SVM tuyến tính nhận đúng, KNN trả Unknown.

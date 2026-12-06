@@ -1,0 +1,2 @@
+algo,n_faces,seconds,display_fps,worker_fps,detect_ms_median,detect_ms_p95,embed_ms_median,time_to_label_s_median,time_to_label_s_p95,label_accuracy,flicker_per_min,flicker_per_track,id_switches,appearances,unlabeled_appearances,wrong_unknown_frames,labeled_face_frames,unmatched_result_frames,result_lag_ms_median,frames_dropped,worker_cycles,worker_thread_leaked,error
+SVM-linear,3,30.0,24.1,11.12,14.0,17.5,267.6,0.56,1.03,0.7982,2.0,0.1,1,11,1,288,1437,219,94.0,298,30,False,

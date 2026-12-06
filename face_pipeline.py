@@ -42,17 +42,18 @@ def imwrite_unicode(path, img, quality=95):
 # =========================
 # DETECT & EMBED
 # =========================
-def detect_faces(bgr_image, drop_undetected=True):
+def detect_faces(bgr_image, drop_undetected=True, backend=None):
     """Detect + align khuôn mặt bằng DeepFace.
 
     Trả về list dict {"face_bgr", "facial_area", "confidence"}.
     enforce_detection=False nên khi không thấy mặt DeepFace trả về nguyên ảnh với
     confidence = 0; drop_undetected=True sẽ bỏ các kết quả đó.
+    backend: tên detector của DeepFace; None nghĩa là DETECTOR_BACKEND (RetinaFace, pipeline đã train model).
     """
     try:
         face_objs = DeepFace.extract_faces(
             img_path=bgr_image,
-            detector_backend=DETECTOR_BACKEND,
+            detector_backend=backend or DETECTOR_BACKEND,
             enforce_detection=False,
             align=True,
         )

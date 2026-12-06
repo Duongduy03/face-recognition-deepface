@@ -12,7 +12,7 @@ import streamlit as st
 from PIL import ImageFont, ImageDraw, Image
 from config import (
     ALGO_RESULTS_DIR, BENCH_EMBEDDING, DATASET_DIR, DEMO_ALGORITHMS, RESULTS_DIR, MODEL_NAMES, DETECTOR_BACKEND,
-    PIPELINE_FINGERPRINT, model_path, normalize_name,
+    PIPELINE_FINGERPRINT, REALTIME_DETECTOR, model_path, normalize_name,
 )
 import classifiers
 import train_model
@@ -20,11 +20,13 @@ import ui
 import vector_db
 from face_pipeline import detect_faces, embed_face, ensure_face_cache
 from knn_func import load_knn_from_npz
+from recognition import draw_rounded_rectangle, predict_name_from_face, predict_name_with_algo
 
 TARGET_IMAGES_PER_PERSON = 10
 SOURCE_NPZ = "File .npz"
 SOURCE_PG = "PostgreSQL (pgvector)"
 SOURCE_ALGO = f"Thuật toán phân loại ({BENCH_EMBEDDING})"
+HEAVY_ALGOS = {"RandomForest", "ExtraTrees"}   # file model ~0,8 / ~1,6 GB: nạp chậm, không hợp realtime
 SATURATED_CONFIDENCE = {"DecisionTree", "GaussianNB", "LDA"}   # độ tin cậy bão hòa: ngưỡng Unknown vô hiệu (xem báo cáo mục 7.1)
 
 # =========================
@@ -131,62 +133,6 @@ def _save_image(frame, person_folder_path: str):
         return True, file_path
     except Exception as e:
         return False, str(e)
-
-
-def draw_rounded_rectangle(img, top_left, bottom_right, color, thickness=2, radius=15):
-    """
-    Vẽ khung bo góc bằng line + ellipse.
-    """
-    x1, y1 = top_left
-    x2, y2 = bottom_right
-
-    radius = int(min(radius, (x2 - x1) / 2, (y2 - y1) / 2))
-
-    cv2.line(img, (x1 + radius, y1), (x2 - radius, y1), color, thickness)
-    cv2.line(img, (x1 + radius, y2), (x2 - radius, y2), color, thickness)
-    cv2.line(img, (x1, y1 + radius), (x1, y2 - radius), color, thickness)
-    cv2.line(img, (x2, y1 + radius), (x2, y2 - radius), color, thickness)
-
-    cv2.ellipse(img, (x1 + radius, y1 + radius), (radius, radius), 180, 0, 90, color, thickness)
-    cv2.ellipse(img, (x2 - radius, y1 + radius), (radius, radius), 270, 0, 90, color, thickness)
-    cv2.ellipse(img, (x1 + radius, y2 - radius), (radius, radius), 90, 0, 90, color, thickness)
-    cv2.ellipse(img, (x2 - radius, y2 - radius), (radius, radius), 0, 0, 90, color, thickness)
-
-
-def predict_name_from_face(face_bgr, model_name, knn_model):
-    """Trả về (tên, khoảng cách tới mẫu gần nhất). Vượt ngưỡng của mô hình -> "Unknown"."""
-    try:
-        embedding = embed_face(face_bgr, model_name)
-        pred = knn_model.predict(embedding)[0]
-
-        dists, _ = knn_model.kneighbors(embedding)
-        min_distance = float(dists[0])
-
-        # Ngưỡng được hiệu chỉnh riêng cho từng mô hình khi train (train_model.py)
-        if knn_model.threshold is not None and min_distance > knn_model.threshold:
-            return "Unknown", min_distance
-
-        return str(pred), min_distance
-
-    except Exception as e:
-        print(f"Error predicting: {e}")
-        return "Unknown", None
-
-
-def predict_name_with_algo(face_bgr, model, meta):
-    """Trả về (tên, độ tin cậy) với một thuật toán trong classifiers.py. Độ tin cậy = điểm cao nhất của classifiers.scores
-    (lớn hơn = chắc hơn; KNN là -khoảng cách tới láng giềng gần nhất). Dưới ngưỡng trong meta thì là "Unknown"."""
-    try:
-        embedding = embed_face(face_bgr, BENCH_EMBEDDING)[None, :]
-        pred = str(model.predict(embedding)[0])
-        confidence = float(classifiers.scores(model, embedding)[0].max())
-        threshold = meta.get("threshold")
-        if threshold is not None and confidence < threshold:
-            return "Unknown", confidence
-        return pred, confidence
-    except Exception as e:
-        print(f"Error predicting: {e}")
-        return "Unknown", None
 
 
 def _load_font(font_size):
@@ -355,6 +301,7 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
         knn_model = None
         db_pipeline = algo_meta.get("pipeline_fingerprint")
     else:
+        algo_model = algo_meta = None
         knn_model = get_knn(model_name, source)
         db_pipeline = getattr(knn_model, "pipeline_fingerprint", None)
     if db_pipeline and db_pipeline != PIPELINE_FINGERPRINT:
@@ -368,20 +315,24 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
         with ui.card("Ảnh đầu vào", "Hỗ trợ JPG, JPEG, PNG; có thể có nhiều khuôn mặt trong ảnh."):
             uploaded_img = st.file_uploader("Chọn ảnh để nhận diện", type=["jpg", "jpeg", "png"],
                                             label_visibility="collapsed")
-            thr = knn_model.threshold
-            st.caption(
-                f"Mô hình {model_name} ({source}), K={knn_model.K}, ngưỡng Unknown = "
-                f"{'không dùng' if thr is None else round(thr, 3)} (khoảng cách Euclid trên embedding đã L2-normalize)."
-            )
+            if use_algo:
+                st.caption(f"Thuật toán {model_name} trên {BENCH_EMBEDDING}; ngưỡng Unknown hiện ở phần kết quả.")
+            else:
+                thr = knn_model.threshold
+                st.caption(
+                    f"Mô hình {model_name} ({source}), K={knn_model.K}, ngưỡng Unknown = "
+                    f"{'không dùng' if thr is None else round(thr, 3)} (khoảng cách Euclid trên embedding đã L2-normalize)."
+                )
     with right:
         with ui.card("Kết quả"):
             if uploaded_img is None:
                 st.caption("Tải ảnh lên để xem kết quả nhận diện.")
             else:
-                _recognize_upload(uploaded_img, model_name, knn_model)
+                _recognize_upload(uploaded_img, model_name, knn_model, algo_model, algo_meta, source)
 
 
-def _recognize_upload(uploaded_img, model_name, knn_model):
+def _recognize_upload(uploaded_img, model_name, knn_model, algo_model=None, algo_meta=None, source=SOURCE_NPZ):
+    use_algo = algo_model is not None
     bytes_data = uploaded_img.read()
     cv2_img = cv2.imdecode(np.frombuffer(bytes_data, np.uint8), cv2.IMREAD_COLOR)
 
@@ -660,10 +611,41 @@ def page_so_sanh():
 
 
 # =========================
+# PAGE 4: NHẬN DIỆN REALTIME (webcam)
+# =========================
+def page_realtime(model_name):
+    """Phần mỏng: kiểm tra model rồi giao cho realtime_page.render (import lười, thiếu streamlit-webrtc thì báo lệnh cài)."""
+    st.markdown('<div class="main-title">NHẬN DIỆN REALTIME</div>', unsafe_allow_html=True)
+    if not algo_models():
+        st.error(
+            "Chưa có model nào.\n\nHãy chạy `python train_model.py` (SVM tuyến tính + KNN trên ArcFace).",
+            icon=":material/warning:",
+        )
+        return
+    if not algo_trained(model_name):
+        st.warning(
+            f"Thuật toán **{model_name}** chưa được train. Chạy `python train_model.py --algo {model_name}` "
+            "(xong thì tải lại trang) rồi chọn lại."
+        )
+        return
+    try:
+        import realtime_page
+    except ImportError as e:
+        st.error(f"Thiếu thư viện cho webcam ({e}). Cài bằng `pip install streamlit-webrtc av`.", icon=":material/warning:")
+        return
+    with st.spinner(f"Đang nạp mô hình {model_name}..."):
+        model, meta = get_algo(model_name)
+    realtime_page.render(model_name, model, meta, heavy=model_name in HEAVY_ALGOS, saturated=model_name in SATURATED_CONFIDENCE)
+
+
+# =========================
 # MAIN
 # =========================
-def page_nhan_dien_sidebar():
-    """Chọn nguồn vector và mô hình ở sidebar rồi vẽ trang Nhận diện."""
+def main():
+    ui.sidebar_brand()
+    st.sidebar.title("🎯 Menu")
+    choice = st.sidebar.radio("Chọn chức năng", ["📸 Chụp ảnh", "🔍 Nhận diện", "🎥 Nhận diện realtime", "📊 So sánh mô hình"])
+
     model_name = None
     source = SOURCE_NPZ
     if choice == "🔍 Nhận diện":
@@ -680,10 +662,17 @@ def page_nhan_dien_sidebar():
                 model_name = st.sidebar.selectbox("Mô hình embedding", models)
                 st.sidebar.info(f"**Model:** {model_name}\n\n**Detector:** {DETECTOR_BACKEND}")
 
+    rt_model = None
+    if choice == "🎥 Nhận diện realtime":   # khối riêng, không đụng khối "🔍 Nhận diện" ở trên
+        rt_model = st.sidebar.selectbox("Thuật toán", classifiers.display_order(), format_func=algo_label, key="rt_algo")
+        st.sidebar.info(f"**Embedding:** {BENCH_EMBEDDING}\n\n**Thuật toán:** {rt_model}\n\n**Detector realtime:** {REALTIME_DETECTOR}")
+
     if choice == "📸 Chụp ảnh":
         page_chup_anh()
     elif choice == "🔍 Nhận diện":
         page_nhan_dien(model_name, source)
+    elif choice == "🎥 Nhận diện realtime":
+        page_realtime(rt_model)
     else:
         page_so_sanh()
 

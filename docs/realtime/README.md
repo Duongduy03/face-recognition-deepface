@@ -1,11 +1,11 @@
 # Kế hoạch: nhận diện khuôn mặt realtime từ webcam
 
-> **Trạng thái (2026-11-25): Phase 0 đã làm xong, chờ accept. Các phase 1 đến 5 chưa làm. Chưa sửa dòng code nhận diện nào** (Phase 0 chỉ thêm `streamlit-webrtc` và `av` vào `requirements.txt`, thêm `.venv-linux/` vào `.gitignore`, tạo `results/realtime/upload_reference.json`).
+> **Trạng thái (2026-12-06): Phase 0 xong (người dùng bỏ qua phần dữ liệu Pins, xem mục 7). Phase 1 làm một phần (đã đo tốc độ và độ giống crop, chưa đo độ chính xác); người dùng chọn YuNet. Phase 2 đã accept. Phase 3: phần của Claude xong, người dùng accept chưa kèm kết quả webcam. Phase 4 làm một phần (phần không cần webcam), còn thiếu kịch bản webcam thật. Phase 5 đã accept, dự án realtime kết thúc (2026-12-06); báo cáo [BAO_CAO_REALTIME.md](BAO_CAO_REALTIME.md). Còn tồn đọng: kết quả kịch bản webcam S1 đến S10 chưa có. Hai lỗi người dùng gặp khi chạy thật (KNN trong realtime, `NameError` ở trang upload nguồn `.npz`) đã sửa. Chưa sửa dòng code nhận diện nào** (Phase 0 chỉ thêm `streamlit-webrtc` và `av` vào `requirements.txt`, thêm `.venv-linux/` vào `.gitignore`, tạo `results/realtime/upload_reference.json`).
 > Mỗi phase là một file riêng trong thư mục này. Chỉ làm phase mà người phụ trách đề tài chỉ định; xong một phase thì dừng, kiểm tra, rồi hỏi accept mới sang phase kế.
 
 ## 1. Mục tiêu và phạm vi
 
-Hiện app chỉ nhận diện trên ảnh tĩnh: upload ảnh (`page_nhan_dien`, `app.py:361`) hoặc chụp một ảnh (`st.camera_input`, `app.py:271`). Mục tiêu mới:
+Hiện app chỉ nhận diện trên ảnh tĩnh: upload ảnh (`page_nhan_dien`, `app.py`) hoặc chụp một ảnh (`st.camera_input`, `app.py`). Mục tiêu mới:
 
 - Mở webcam trong app; hễ có mặt người trong khung hình thì **tự nhận diện ngay**, không cần upload.
 - **Nhiều người trong một khung hình** đều được nhận diện, mỗi người một khung và một nhãn.
@@ -37,14 +37,14 @@ Số liệu lấy từ code, `results/fps.csv`, `results/algorithms/timing.csv` 
 
 | Phát hiện | Vị trí | Hệ quả cho realtime |
 |---|---|---|
-| `detect_faces` dùng RetinaFace, 1,2 s/ảnh (máy i5-1135G7) đến 2,7 s/ảnh (máy 16 luồng) trên CPU | `face_pipeline.py:45`, `config.py` (`DETECTOR_BACKEND`) | Không thể chạy từng frame. Cần detector nhanh và đo lại độ chính xác |
-| `embed_face` (ArcFace) 95 đến 180 ms/mặt, chỉ nhận một ảnh mỗi lần | `face_pipeline.py:86` | Không embed mọi frame: chỉ embed khi mặt mới xuất hiện hoặc đến hạn làm mới (tracking) |
+| `detect_faces` dùng RetinaFace, 1,2 s/ảnh (máy i5-1135G7) đến 2,7 s/ảnh (máy 16 luồng) trên CPU | `face_pipeline.py`, `config.py` (`DETECTOR_BACKEND`) | Không thể chạy từng frame. Cần detector nhanh và đo lại độ chính xác |
+| `embed_face` (ArcFace) 95 đến 180 ms/mặt, chỉ nhận một ảnh mỗi lần | `face_pipeline.py` | Không embed mọi frame: chỉ embed khi mặt mới xuất hiện hoặc đến hạn làm mới (tracking) |
 | SVM-linear: `scores` ~63 ms/mặt (`predict` chỉ ~0,8 ms); KNN ~6 ms cho `predict` và ~6 ms cho `scores` (đo với 200 vector, tập train thật lớn hơn nên KNN sẽ chậm hơn) | `classifiers.py`, `results/algorithms/timing.csv` | Chấp nhận được nếu có tracking |
-| Logic nhận diện nằm lẫn với giao diện trong `page_nhan_dien` | `app.py:409-465` | Hàm thuần dùng lại được: `predict_name_with_algo` (`app.py:201`), `predict_name_from_face` (`app.py:181`), `draw_rounded_rectangle` (`app.py:161`) |
-| `draw_vietnamese_text` copy cả frame cho mỗi nhãn và dựng lại font mỗi lần | `app.py:217-234` | Cần hàm vẽ riêng cho video (một lần chuyển PIL cho cả frame) |
-| Chỉ có chụp một ảnh, chưa có luồng video; `streamlit-webrtc` và `av` chưa cài | `app.py:271` | Phase 0 cài thêm |
-| Model đã train dùng crop của RetinaFace; model lưu `pipeline_fingerprint` có `detector=retinaface` | `config.py` (`PIPELINE_FINGERPRINT`), `train_model.py:68` | Đổi detector có thể làm lệch. Phase 1 đo, có điểm quyết định |
-| Model hiện tại **được train trên toàn bộ** 5.459 ảnh của tập con 109 người | `train_model.py:68` (`train_algorithm` fit trên toàn bộ X, y) | Không được đo độ chính xác bằng ảnh trong `dataset/` (lộ đáp án). Dùng `external/pins_demo_test/` (105 người, 10 ảnh mỗi người, chưa từng đưa vào train) |
+| Logic nhận diện nằm lẫn với giao diện trong `page_nhan_dien` | `app.py` | Hàm thuần dùng lại được: `predict_name_with_algo` (`app.py`), `predict_name_from_face` (`app.py`), `draw_rounded_rectangle` (`app.py`) |
+| `draw_vietnamese_text` copy cả frame cho mỗi nhãn và dựng lại font mỗi lần | `app.py` | Cần hàm vẽ riêng cho video (một lần chuyển PIL cho cả frame) |
+| Chỉ có chụp một ảnh, chưa có luồng video; `streamlit-webrtc` và `av` chưa cài | `app.py` | Phase 0 cài thêm |
+| Model đã train dùng crop của RetinaFace; model lưu `pipeline_fingerprint` có `detector=retinaface` | `config.py` (`PIPELINE_FINGERPRINT`), `train_model.py` | Đổi detector có thể làm lệch. Phase 1 đo, có điểm quyết định |
+| Model hiện tại **được train trên toàn bộ** 5.459 ảnh của tập con 109 người | `train_model.py` (`train_algorithm` fit trên toàn bộ X, y) | Không được đo độ chính xác bằng ảnh trong `dataset/` (lộ đáp án). Dùng `external/pins_demo_test/` (105 người, 10 ảnh mỗi người, chưa từng đưa vào train) |
 | `.venv` là venv của Windows (`.venv/Scripts`, `.venv/Lib`); shell Linux của Claude không chạy được app và không có `/dev/video*` | `.venv/pyvenv.cfg`, `.claude/launch.json` | Lệnh chạy DeepFace do người dùng chạy trên Windows, hoặc dựng venv Linux riêng (xem mục 8) |
 
 ## 4. Kiến trúc đích
@@ -96,12 +96,12 @@ Thứ tự bắt buộc: 0, 1, 2, 3, 4, 5. Phase 1 quyết định detector cho 
 
 | Phase | Trạng thái | Ngày làm | Người accept | Ghi chú |
 |---|---|---|---|---|
-| 0 | Đã làm xong, chờ accept | 2026-11-25 | | Dùng venv Linux `.venv-linux`. Detect RetinaFace 2.916 ms, embed ArcFace 186 ms (640x480). YuNet dùng được. Còn thiếu: kiểm tra webcam trình duyệt (cần người dùng). Chi tiết: [PHASE_0](PHASE_0_CHUAN_BI.md) mục 7 |
-| 1 | Chưa làm | | | |
-| 2 | Chưa làm | | | |
-| 3 | Chưa làm | | | |
-| 4 | Chưa làm | | | |
-| 5 | Chưa làm | | | |
+| 0 | Đã chuyển sang Phase 1 (2026-12-06), bỏ qua phần dữ liệu Pins; làm xong trên Linux, kiểm lại trên Windows còn 1 vấn đề chưa giải quyết ([PHASE_0](PHASE_0_CHUAN_BI.md) mục 7b: `app.py` thiếu `main()` đã sửa; model đã train đã tạo lại trên máy này; còn thiếu `external/pins_demo_test/` vì cần tải Kaggle; đã cài `streamlit-webrtc`/`av` vào `.venv`, detect RetinaFace 1.204 ms) | 2026-11-25 | | Dùng venv Linux `.venv-linux`. Detect RetinaFace 2.916 ms, embed ArcFace 186 ms (640x480). YuNet dùng được. Còn thiếu: kiểm tra webcam trình duyệt (cần người dùng). Chi tiết: [PHASE_0](PHASE_0_CHUAN_BI.md) mục 7 |
+| 1 | Làm một phần, chờ quyết định | 2026-12-06 | | Phase 0 được bỏ qua bước Pins theo yêu cầu. Đã có `backend` cho `detect_faces`, `REALTIME_DETECTOR`, `benchmark_realtime_detector.py`. Tốc độ: YuNet 17 ms, CenterFace 252 ms, RetinaFace 1.489 ms (640x480, 1 mặt); opencv, ssd, fastmtcnn không chạy được. Cosine crop YuNet so RetinaFace trung vị 0,92. **Chưa đo độ chính xác** vì thiếu `external/pins_demo_test/`. Chi tiết: [PHASE_1](PHASE_1_DETECTOR.md) mục 7 |
+| 2 | Đã accept (2026-12-06) | 2026-12-06 | Người dùng | Dùng YuNet (quyết định của người dùng, chưa đo độ chính xác). `check_upload_regression.py --compare` OK. Đạt `display_fps` 24 đến 25, `worker_fps` ≥ 13,9, `time_to_label_s` 0,4 đến 0,5, nhấp nháy 0. Còn thiếu: kiểm tra tay trang upload; `label_accuracy` chỉ đo trên ảnh đã train. SVM-linear ra nhiều "Unknown" sai (ngưỡng quá sát), KNN thì không. Chi tiết: [PHASE_2](PHASE_2_LOI_REALTIME.md) mục 8 |
+| 3 | Đã accept (2026-12-06) khi chưa có kết quả webcam; phần của Claude xong | 2026-12-06 | | Trang "🎥 Nhận diện realtime" dựng được, 3 trang cũ không đổi, `--compare` OK. Chưa thử webcam thật; chưa upload tay. Mã: `realtime_page.py`, mục menu và `page_realtime` trong `app.py`. Chi tiết và checklist: [PHASE_3](PHASE_3_TRANG_STREAMLIT.md) |
+| 4 | Làm một phần, cần webcam thật | 2026-12-06 | | Xong: ghi log trong trang, hiệu chỉnh ngưỡng bằng ảnh chưa train (`calibrate_live_threshold.py`, phương án 80/20), bảng FPS có/không tracking (tracking: 3 mặt 11,1 so với 3,3 vòng/giây). Đề xuất offset ngưỡng (SVM-linear +0,0002, KNN +0,0076), chưa áp dụng. YuNet tụt 4,5 / 3,9 điểm độ chính xác trên ảnh tĩnh, hoàn toàn do sót mặt. **Chưa làm:** kịch bản S1 đến S10 trên webcam, chốt mặc định. Chi tiết: [PHASE_4](PHASE_4_TINH_CHINH.md) |
+| 5 | Đã accept, kết thúc dự án realtime (2026-12-06) | 2026-12-06 | Người dùng | Báo cáo [BAO_CAO_REALTIME.md](BAO_CAO_REALTIME.md), cập nhật README, CLAUDE.md, báo cáo 10 thuật toán. Có sửa mã ngoài kế hoạch (2 lỗi người dùng gặp: KNN trong realtime, `NameError` ở trang upload nguồn `.npz`). Chưa có kết quả kịch bản webcam S1 đến S10. Chi tiết: [PHASE_5](PHASE_5_TAI_LIEU.md) |
 
 ## 8. Môi trường chạy
 

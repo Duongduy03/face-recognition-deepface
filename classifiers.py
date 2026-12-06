@@ -110,7 +110,9 @@ def build_reference_knn():
 
 def scores(model, X):
     """Ma trận điểm (n_mẫu x n_người), cột theo model.classes_, lớn hơn = chắc hơn. Xem docstring đầu file."""
-    if isinstance(model, KNNClassifier):
+    # nhận diện KNN bằng giao diện (có .scores) chứ không bằng isinstance: nếu module classifiers bị nạp lại (Streamlit reload khi
+    # sửa file) thì model đang nằm trong st.cache_resource thuộc lớp KNNClassifier cũ và isinstance sai, rơi vào predict_proba
+    if callable(getattr(model, "scores", None)):
         s = model.scores(X)
     elif isinstance(model, SVC):
         s = model.decision_function(X)

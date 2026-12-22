@@ -13,6 +13,9 @@ from collections import deque
 import av
 import numpy as np
 import streamlit as st
+from aiortc.codecs import h264, vpx
+from aiortc.contrib.media import MediaRelay
+from aiortc.rate import RemoteBitrateEstimator
 from streamlit_webrtc import VideoProcessorBase, WebRtcMode, webrtc_streamer
 
 import config  # noqa: F401  (trước deepface)
@@ -25,6 +28,44 @@ from recognition import draw_results
 
 IDLE_TIMEOUT_S = 30   # worker tự dừng nếu stream bị bỏ mà không báo (chuyển trang, đóng tab)
 RTC_CONFIGURATION = {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]}   # STUN chỉ để thương lượng kết nối
+VIDEO_BPS = 2_500_000       # mức sàn mỗi chiều; app chạy trên localhost / mạng LAN, không phải đường truyền hẹp
+VIDEO_MAX_BPS = 4_000_000
+
+
+def _raise_video_bitrate():
+    """aiortc ước lượng băng thông rất thấp (vài trăm kbps), trình duyệt nghe theo và thu hình 1280×720 xuống còn
+    320×180 trước khi gửi. Đặt mức sàn cho cả chiều gửi lên (REMB) và chiều trả về (bộ mã hoá VP8/H.264)."""
+    original = RemoteBitrateEstimator.add
+    if not getattr(original, "_has_floor", False):   # Streamlit nạp lại module: không bọc chồng nhiều lớp
+        def add(self, *args, **kwargs):
+            remb = original(self, *args, **kwargs)
+            return None if remb is None else (max(remb[0], VIDEO_BPS), remb[1])
+
+        add._has_floor = True
+        RemoteBitrateEstimator.add = add
+    for codec in (vpx, h264):
+        codec.MIN_BITRATE = codec.DEFAULT_BITRATE = VIDEO_BPS
+        codec.MAX_BITRATE = VIDEO_MAX_BPS
+
+
+_raise_video_bitrate()
+
+
+def _keep_only_latest_frame():
+    """streamlit-webrtc nối các track qua MediaRelay với hàng đợi không giới hạn. Python xử lý chậm hơn camera một chút
+    là khung hình dồn lại và video trễ dần (đo được hơn 10 giây). buffered=False: chỉ giữ khung mới nhất, bỏ khung cũ."""
+    original = MediaRelay.subscribe
+    if getattr(original, "_latest_only", False):
+        return
+
+    def subscribe(self, track, buffered=True):
+        return original(self, track, buffered and track.kind != "video")
+
+    subscribe._latest_only = True
+    MediaRelay.subscribe = subscribe
+
+
+_keep_only_latest_frame()
 
 
 class RealtimeProcessor(VideoProcessorBase):
@@ -34,11 +75,14 @@ class RealtimeProcessor(VideoProcessorBase):
         self.recognizer = RealtimeRecognizer(predictor, idle_timeout=IDLE_TIMEOUT_S, **params)
         self.recognizer.start()   # model đã nạp sẵn ở luồng script (warm_up), nên bước này nhanh
         self._times = deque(maxlen=30)
+        self.frame_size = "-"
 
     def recv(self, frame):
         img = frame.to_ndarray(format="bgr24")   # BGR: đúng quy ước DeepFace, không đổi sang RGB
+        self.frame_size = f"{img.shape[1]}×{img.shape[0]}"   # cỡ thật nhận được, có thể nhỏ hơn cỡ đã xin
         self.recognizer.submit(img)
-        draw_results(img, self.recognizer.latest().results)
+        # cỡ chữ theo độ rộng frame (26 px ở 640), để nhãn không bé đi khi camera trả 1280×720
+        draw_results(img, self.recognizer.latest().results, font_size=max(26, round(26 * img.shape[1] / 640)))
         self._times.append(time.monotonic())
         return av.VideoFrame.from_ndarray(img, format="bgr24")
 
@@ -138,13 +182,13 @@ def render(model_name, model, meta, heavy=False, saturated=False):
         key=f"rt-{model_name}",   # đổi thuật toán thì stream mới, mỗi stream đúng một recognizer
         mode=WebRtcMode.SENDRECV,
         rtc_configuration=RTC_CONFIGURATION,
-        media_stream_constraints={"video": {"width": {"ideal": 640}, "height": {"ideal": 480}}, "audio": False},
+        media_stream_constraints={"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}}, "audio": False},
         video_processor_factory=lambda: RealtimeProcessor(predictor, params),
         async_processing=True,
     )
 
     debug = st.sidebar.checkbox("Chế độ gỡ lỗi (đếm thread)", key="rt_debug")
-    cols = st.columns(5)
+    cols = st.columns(6)
     holders = [c.empty() for c in cols]
     error_box, debug_box = st.empty(), st.empty()
     if extra["log_on"]:
@@ -162,7 +206,8 @@ def render(model_name, model, meta, heavy=False, saturated=False):
             proc.recognizer.predictor.threshold_offset = extra["offset"]
             snap = proc.recognizer.latest()
             s = snap.stats
-            values = [("Số mặt", str(s.get("n_faces", 0))), ("FPS hiển thị", f"{proc.display_fps:.1f}"),
+            values = [("Độ phân giải", proc.frame_size), ("Số mặt", str(s.get("n_faces", 0))),
+                      ("FPS hiển thị", f"{proc.display_fps:.1f}"),
                       ("FPS nhận diện", f"{s.get('worker_fps', 0):.1f}"),
                       ("Detect (ms)", f"{s.get('detect_ms', 0):.0f}"), ("Embed + phân loại (ms)", f"{s.get('embed_ms', 0):.0f}")]
             for holder, (label, value) in zip(holders, values):

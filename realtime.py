@@ -14,6 +14,7 @@ import itertools
 import threading
 import time
 from collections import Counter, deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
 import cv2
@@ -171,7 +172,8 @@ class Snapshot:
 
 
 class RealtimeRecognizer:
-    """Một worker thread: frame mới nhất -> thu nhỏ -> detect -> tracker -> embed (có giới hạn) -> Snapshot.
+    """Một worker thread: frame mới nhất -> thu nhỏ -> detect -> tracker -> Snapshot. Embed + phân loại (chậm, gần 1 giây)
+    chạy ở một luồng phụ để khung vẫn bám theo mặt trong lúc chờ tên; mỗi lúc chỉ một lô đang chạy.
 
     predictor: hàm face_bgr -> (tên, độ tin cậy) (recognition.make_algo_predictor). Model do bên ngoài nạp và truyền vào;
     module này không dùng streamlit hay st.cache_resource.
@@ -197,6 +199,9 @@ class RealtimeRecognizer:
         self.embed_ms_hist = deque(maxlen=5000)
         self.cycle_times = deque(maxlen=30)
         self._predict_errors = 0               # số lần liên tiếp predictor báo lỗi (độ tin cậy None)
+        self._embedder = None                  # luồng phụ chạy predictor, tạo ở start()
+        self._embedding = None                 # Future của lô đang embed, None = đang rảnh
+        self._embed_ms = 0.0                   # thời gian embed + phân loại của lô gần nhất
 
     # ----- luồng video -----
     def submit(self, frame_bgr):
@@ -232,6 +237,8 @@ class RealtimeRecognizer:
         self.predictor(rng.integers(0, 255, (112, 112, 3), dtype=np.uint8))
         self._stop.clear()
         self._last_submit_t = time.monotonic()
+        self._embedder = ThreadPoolExecutor(max_workers=1, thread_name_prefix="realtime-embed")
+        self._embedding = None
         self._thread = threading.Thread(target=self._run, name="realtime-worker", daemon=True)
         self._thread.start()
         return self
@@ -243,6 +250,9 @@ class RealtimeRecognizer:
             if self._thread.is_alive():
                 print("Cảnh báo: worker chưa dừng sau", timeout, "giây")
             self._thread = None
+        if self._embedder is not None:
+            self._embedder.shutdown(wait=False, cancel_futures=True)
+            self._embedder = None
 
     @property
     def running(self):
@@ -275,6 +285,34 @@ class RealtimeRecognizer:
                     self._snapshot = Snapshot(self._snapshot.results, self._snapshot.frame_shape, stats, self._snapshot.frame_t)
                     return
 
+    def _predict_batch(self, jobs):
+        """Chạy ở luồng phụ. jobs: list (track, face_bgr). Không đụng vào tracker, chỉ trả kết quả về."""
+        out = []
+        for track, face_bgr in jobs:
+            t0 = time.perf_counter()
+            try:
+                name, confidence = self.predictor(face_bgr)
+            except Exception as e:
+                print(f"[realtime] lỗi phân loại: {type(e).__name__}: {e}")
+                name, confidence = "Unknown", None
+            out.append((track, name, confidence, (time.perf_counter() - t0) * 1000))
+        return out
+
+    def _collect_predictions(self):
+        """Ghi phiếu của lô đã xong (ở luồng worker, nên tracker chỉ có một luồng sửa)."""
+        if self._embedding is None or not self._embedding.done():
+            return
+        results, self._embedding = self._embedding.result(), None
+        self._embed_ms = sum(ms for *_, ms in results)
+        for track, name, confidence, ms in results:
+            self.embed_ms_hist.append(ms)
+            if confidence is None:
+                # predict_name_with_algo trả ("Unknown", None) khi gặp lỗi: không bỏ phiếu, kẻo gán "Unknown" giả cho người quen
+                self._predict_errors += 1
+                continue
+            self._predict_errors = 0
+            self._tracker.record(track, name, confidence, time.monotonic())
+
     def _process(self, item, params):
         from face_pipeline import detect_faces
         from recognition import FaceResult
@@ -299,21 +337,13 @@ class RealtimeRecognizer:
             detections.append({"box": box, "conf": f["confidence"], "face_bgr": f["face_bgr"]})
 
         self._tracker.p = params
+        self._collect_predictions()      # trước update(): track vừa có phiếu thì không bị chọn embed lại ngay
         now = time.monotonic()
         active, to_embed = self._tracker.update(detections, now)
 
-        embed_ms = 0.0
-        for track, det in to_embed:
-            t0 = time.perf_counter()
-            name, confidence = self.predictor(det["face_bgr"])
-            embed_ms += (time.perf_counter() - t0) * 1000
-            self.embed_ms_hist.append((time.perf_counter() - t0) * 1000)
-            if confidence is None:
-                # predict_name_with_algo trả ("Unknown", None) khi gặp lỗi: không bỏ phiếu, kẻo gán "Unknown" giả cho người quen
-                self._predict_errors += 1
-                continue
-            self._predict_errors = 0
-            self._tracker.record(track, name, confidence, time.monotonic())
+        if to_embed and self._embedding is None:
+            jobs = [(track, det["face_bgr"]) for track, det in to_embed]
+            self._embedding = self._embedder.submit(self._predict_batch, jobs)
 
         results = tuple(
             FaceResult(box=tuple(int(round(v)) for v in t.box), name=t.label(params["min_votes"]),
@@ -325,7 +355,7 @@ class RealtimeRecognizer:
         fps = (len(self.cycle_times) - 1) / (self.cycle_times[-1] - self.cycle_times[0]) if len(self.cycle_times) > 1 else 0.0
         with self._lock:
             dropped = self._dropped
-        stats = {"worker_fps": fps, "detect_ms": detect_ms, "embed_ms": embed_ms, "n_faces": len(results),
+        stats = {"worker_fps": fps, "detect_ms": detect_ms, "embed_ms": self._embed_ms, "n_faces": len(results),
                  "frames_dropped": dropped, "predict_errors": self._predict_errors, "timestamp": end, "cycle_ms": (end - t_cycle) * 1000, "error": None}
         self._snapshot = Snapshot(results, frame.shape, stats, frame_t)
 

@@ -1,0 +1,22 @@
+{
+  "best": [
+    "SVM-linear",
+    "SVM-RBF"
+  ],
+  "rule": "F1 macro, hòa thì Accuracy, rồi predict_ms nhỏ hơn",
+  "f1_macro": [
+    0.9870115454608657,
+    0.9851097008762912
+  ],
+  "indistinguishable": true,
+  "cv_f1_mean": [
+    0.9799646432617797,
+    0.9787993147210381
+  ],
+  "cv_f1_std": [
+    0.0044239957593529226,
+    0.00438188320861632
+  ],
+  "cv_gap": 0.0011653285407415837,
+  "note": "indistinguishable = chênh lệch F1 trung bình CV giữa hai thuật toán nhỏ hơn độ lệch chuẩn CV lớn hơn"
+}

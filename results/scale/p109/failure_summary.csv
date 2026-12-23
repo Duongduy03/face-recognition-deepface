@@ -1,0 +1,11 @@
+algorithm,n_test,n_correct,n_misidentified,n_no_face,n_bad_crop,n_rejected_unknown,n_no_face_in_test,n_bad_crop_in_test,unknown_threshold
+KNN,1291,1264,26,0,2,63,0,18,-0.9921076476573945
+SVM-linear,1291,1272,18,0,2,63,0,18,108.32935715269932
+SVM-RBF,1291,1269,21,0,2,63,0,18,108.32826512327613
+LogisticRegression,1291,1272,18,0,3,62,0,18,0.1669940285384655
+RandomForest,1291,1232,58,0,2,60,0,18,0.08
+ExtraTrees,1291,1249,41,0,2,61,0,18,0.07333333333333333
+DecisionTree,1291,511,769,0,11,0,0,18,1.0
+GaussianNB,1291,1244,45,0,2,5,0,18,1.0
+LDA,1291,1255,34,0,2,21,0,18,1.0
+MLP,1291,1267,23,0,3,62,0,18,0.854714173078537

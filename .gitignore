@@ -35,6 +35,7 @@ external/
 !results/*.png
 !results/failures/**/*.jpg
 !results/algorithms/*.png
+!results/scale/*.png
 !results/algorithms/failures/**/*.jpg
 
 # IDE

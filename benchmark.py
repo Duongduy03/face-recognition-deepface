@@ -7,6 +7,7 @@ và chọn 2 thuật toán tốt nhất. Kết quả ghi vào results/algorithms
     python benchmark.py --quick                 # 20 người, ghi vào output/benchmark_quick/ (thử mã, không đụng results/)
     python benchmark.py                         # đủ 10 thuật toán trên tập con cố định
     python benchmark.py --algos KNN SVM-RBF --skip-cv --skip-timing
+    python benchmark.py --list results/scale/p261/images.txt --out results/scale/p261   # bộ ảnh khác (build_scale_lists.py)
 
 Dữ liệu: face_pipeline.load_bench_subset() đọc cache khuôn mặt, KHÔNG detect thêm ảnh nào (khác benchmark_embeddings.py).
 Benchmark so sánh embedding cũ nằm ở benchmark_embeddings.py.
@@ -35,6 +36,7 @@ from config import (
 )
 from face_pipeline import (
     black_ratio, detect_faces, embed_dataset, embed_face, imread_unicode, largest_face, load_bench_subset,
+    load_cached_faces, read_image_list,
 )
 
 TOPK = 3                      # Top-3 accuracy
@@ -351,14 +353,26 @@ def main():
     parser.add_argument("--fps-images", type=int, default=None, help="số ảnh gốc đo detect + embed (mặc định 50, --quick: 5)")
     parser.add_argument("--classify-vectors", type=int, default=200, help="số vector đo thời gian predict mỗi lượt")
     parser.add_argument("--classify-repeats", type=int, default=3)
+    parser.add_argument("--list", default=None,
+                        help="danh sách ảnh (mỗi dòng <người>/<file>, đã cắt mặt) thay cho tập con cố định; cần kèm --out")
+    parser.add_argument("--out", default=None, help="thư mục kết quả khi dùng --list")
     args = parser.parse_args()
+    if bool(args.list) != bool(args.out) or (args.list and args.quick):
+        parser.error("--list và --out phải đi cùng nhau, và không dùng với --quick (tránh ghi đè results/algorithms/)")
     algos = sorted(args.algos, key=ORDER.get)
     fps_images = args.fps_images or (5 if args.quick else 50)
 
-    out_dir = QUICK_DIR if args.quick else ALGO_RESULTS_DIR
+    out_dir = args.out or (QUICK_DIR if args.quick else ALGO_RESULTS_DIR)
     os.makedirs(out_dir, exist_ok=True)
 
-    faces_df = load_bench_subset()
+    if args.list:
+        keys = read_image_list(args.list)
+        faces_df = load_cached_faces(people={p for p, _ in keys})
+        faces_df = faces_df[[k in keys for k in zip(faces_df["person"], faces_df["filename"])]].reset_index(drop=True)
+        if len(faces_df) < len(keys):
+            parser.error(f"Thiếu {len(keys) - len(faces_df)} khuôn mặt của {args.list} trong cache, cắt mặt trước")
+    else:
+        faces_df = load_bench_subset()
     if args.quick:
         people = sorted(faces_df["person"].unique())[:QUICK_PEOPLE]
         faces_df = faces_df[faces_df["person"].isin(people)].reset_index(drop=True)

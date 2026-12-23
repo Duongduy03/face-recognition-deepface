@@ -5,6 +5,7 @@ khác nhau, demo 2 thuật toán, dùng 5–6 độ đo, đo tốc độ phản 
 
 > **Trạng thái: đã chạy xong một lần (2026-11-05) trên tập con 109 người.** Mọi số liệu dưới đây lấy từ `results/algorithms/*.csv` và
 > `run_info.json` do `python benchmark.py` và `python eval_impostors_algos.py` tạo ra. Chưa chạy trên toàn bộ 1.774 người (mục 9).
+> Mục 12 (chạy ngày 2026-12-23) so sánh thêm ở 109, 133 và 261 người; các mục 1–11 vẫn là kết quả của lần chạy đầu.
 > Phần so sánh 9 bộ embedding nằm ở [phụ lục](SO_SANH_MO_HINH.md); nó **không** phải so sánh 10 thuật toán vì cả 9 mô hình trong đó cùng dùng KNN.
 
 ## Tóm tắt
@@ -21,6 +22,8 @@ khác nhau, demo 2 thuật toán, dùng 5–6 độ đo, đo tốc độ phản 
 - **Khả năng loại "người lạ" khác nhau rất xa và không theo thứ hạng accuracy** (mục 7.3): MLP chỉ để lọt 1,1% người lạ và Logistic Regression 3,3%,
   trong khi SVM tuyến tính để lọt 17,4% và KNN 23,7% ở cùng mức giữ lại ~94% người quen.
 - **Tốc độ end-to-end là 0,35 FPS cho cả 10 thuật toán**, vì RetinaFace tốn ~2,7 giây mỗi ảnh, gấp ~238 lần thời gian predict của thuật toán chậm nhất (mục 6).
+- **Khi thêm người ít ảnh, thứ hạng tách ra** (mục 12): ở 261 người, Logistic Regression, Extra Trees và Random Forest chỉ đạt 85–88% trên 128 người có 10–29 ảnh,
+  còn SVM tuyến tính, LDA và KNN đạt 97–98%. Trên 133 người đủ ảnh, việc tăng từ 133 lên 261 người làm các thuật toán (trừ Decision Tree) đổi không quá 0,7 điểm.
 - **7 mẫu test bị cả 10 thuật toán cùng sai.** Đã xem cả 7 ảnh: đều là ảnh khó (mặt nghiêng, hóa trang hoặc trang phục nặng, mắt nhắm khi cười, thiếu sáng, hai người trông giống nhau),
   không phải crop hỏng và không thấy ảnh gán sai nhãn (mục 7.2).
 
@@ -56,14 +59,14 @@ Embedding khai báo ở `config.BENCH_EMBEDDING`.
 - **Tập so sánh:** tập con cố định gồm các người có **≥ 30 ảnh trong cache khuôn mặt**: **109 người, 5.459 ảnh**
   (30–215 ảnh mỗi người, 0 ảnh không detect được mặt). Nguồn: **105 người Pins** và
   **4 người LFW** (Alejandro Toledo, Alvaro Uribe, Andre Agassi, Arnold Schwarzenegger). Danh sách người được ghi cố định ở `results/algorithms/subset_people.txt`
-  (do `face_pipeline.load_bench_subset` tạo một lần từ cache, sau đó luôn đọc lại file này). Số ảnh của mỗi người là mọi ảnh đang có trong cache, nên con số
-  5.459 sẽ tăng nếu detect thêm ảnh của những người này.
+  (do `face_pipeline.load_bench_subset` tạo một lần từ cache, sau đó luôn đọc lại file này). 5.459 ảnh cũng được ghi cố định ở
+  `results/algorithms/subset_images.txt`, nên detect thêm ảnh không làm đổi số liệu.
 - **Chia 80/20 phân tầng theo người**, `seed = 42`: **4.367 ảnh train / 1.092 ảnh test**, dùng chung cho cả 10 thuật toán.
 - **5-fold cross-validation phân tầng** (cùng seed) trên toàn bộ 5.459 ảnh: trung bình ± độ lệch chuẩn mẫu (ddof = 1) của 5 giá trị. Cần thiết vì khi embedding đã tốt,
   nhiều thuật toán chỉ khác nhau vài mẫu test.
 - **Mất cân bằng lớp:** 87 trong 109 người có đúng 30 ảnh, 22 người còn lại có từ 31 đến 215 ảnh và chiếm 2.849/5.459 ảnh (khoảng 52%).
   Accuracy (tính theo ảnh) nghiêng về nhóm 22 người này; Precision, Recall, F1 macro tính trung bình theo người nên không bị ảnh hưởng. Báo cáo cả hai.
-- **Chưa làm:** chạy lại trên toàn bộ 1.774 người ([KE_HOACH_DATASET_LON.md](KE_HOACH_DATASET_LON.md)); cần detect thêm ~17.700 ảnh (vài giờ trên CPU).
+- **Đã mở rộng tới 261 người** (mục 12). **Chưa làm:** chạy trên toàn bộ 1.774 người ([KE_HOACH_DATASET_LON.md](KE_HOACH_DATASET_LON.md)).
 
 **Hạn chế của dữ liệu.** Ảnh Pins lấy từ Pinterest nên một số ảnh có thể bị gán sai người (chưa được làm sạch); LFW là ảnh báo chí. Cả hai khác ảnh webcam của người dùng.
 Số liệu không nên được hiểu là độ chính xác của ứng dụng trên dữ liệu riêng. Có ít nhất một cặp ảnh trùng hệt trong tập (Bill Gates, `Bill Gates193_541.jpg` và `Bill Gates196_544.jpg`);
@@ -312,7 +315,7 @@ Mẫu quá nhỏ (1 ảnh = 2,5 điểm phần trăm) nên **không dùng để 
 - **Một embedding duy nhất (ArcFace)**, chưa xác nhận lại trên tập 109 người.
 - **Siêu tham số không tinh chỉnh** (ví dụ KNN chỉ thử K = 3): kết quả của từng thuật toán có thể được cải thiện.
 - **Một lần chia và 5 fold:** độ lệch chuẩn tính từ 5 giá trị, chưa có kiểm định thống kê; thứ hạng trong nhóm sáu thuật toán đầu không chắc chắn.
-- **Tập 109 người, mất cân bằng lớp, nhãn Pins chưa được làm sạch**; chưa chạy trên 1.774 người.
+- **Mất cân bằng lớp, nhãn Pins chưa được làm sạch**; mới mở rộng tới 261 người (mục 12), chưa chạy trên 1.774 người.
 - **Ngưỡng Unknown tính trên chính tập test** (benchmark) nên tỉ lệ người quen được giữ lại hơi lạc quan; ngưỡng dùng trong app tính bằng dự đoán out-of-fold.
 - **Ngưỡng Unknown không so sánh được giữa các thuật toán** và vô hiệu với Decision Tree, Gaussian NB, LDA.
 - **FAR người lạ** phụ thuộc bộ crop 1.000 ảnh và số người quen trong mô hình.
@@ -348,3 +351,127 @@ thì gọi `ensure_face_cache()`, detect mọi ảnh chưa có trong cache (hi�
 | `train_model.py` | Train thuật toán demo (`--algo`), hoặc KNN theo embedding (`--model`) |
 | `app.py` | Giao diện: chọn thuật toán, trang so sánh |
 | `results/algorithms/` | `metrics.csv`, `cv.csv`, `cv_folds.csv`, `timing.csv`, `failure_summary.csv`, `failures_*.csv`, `predictions.csv`, `overlap*.csv`, `impostor_eval.csv`, `best_algorithms.json`, `subset_people.txt`, `run_info.json`, biểu đồ |
+
+## 12. Mở rộng: so sánh khi số người tăng
+
+**Câu hỏi.** Ở 109 người, sáu thuật toán đầu gần như ngang nhau. Đông người hơn thì thứ hạng có tách ra không?
+
+### 12.1. Cách làm
+
+- **Ba mức lồng nhau:** 109 người (đúng những người ở mục 2.1), 133 người (mọi người có ≥ 30 ảnh) và 261 người (mọi người có ≥ 10 ảnh).
+  Trong đó có 1 thành viên nhóm (ở mức 133 và 261); 1 thành viên khác không được đưa vào so sánh.
+- **Cùng một quy tắc chọn ảnh:** mỗi người tối đa 60 ảnh, chọn ngẫu nhiên theo seed; một người dùng đúng các ảnh đó ở mọi mức.
+  Danh sách ảnh ở `results/scale/p<số người>/images.txt`.
+- Mô hình, siêu tham số, cách chia 80/20, 5-fold và ngưỡng Unknown như mục 2–4 và 7.
+
+| Mức | Ảnh | Ảnh/người | Train | Test |
+|---|---:|---:|---:|---:|
+| 109 người | 6.452 | 35–60 | 5.161 | 1.291 |
+| 133 người | 7.414 | 30–60 | 5.931 | 1.483 |
+| 261 người | 9.470 | 10–60 | 7.576 | 1.894 |
+
+Mức 109 ở đây **khác** bảng ở mục 4 (6.452 ảnh cân bằng hơn, thay vì 5.459), nên không so trực tiếp hai bảng.
+
+![So sánh 10 thuật toán ở 109, 133 và 261 người](../results/scale/scale_comparison.png)
+
+### 12.2. F1 macro, 5-fold (%, trung bình ± độ lệch chuẩn)
+
+| Thuật toán | 109 người | 133 người | 261 người |
+|---|---:|---:|---:|
+| SVM tuyến tính | 97,94 ± 0,54 | 98,00 ± 0,44 | 97,68 ± 0,40 |
+| SVM RBF | 97,96 ± 0,31 | 97,88 ± 0,44 | 97,35 ± 0,59 |
+| LDA | 96,78 ± 0,18 | 97,09 ± 0,27 | 96,94 ± 0,69 |
+| KNN (tự cài) | 97,58 ± 0,33 | 97,55 ± 0,25 | 96,88 ± 0,56 |
+| MLP | 97,71 ± 0,48 | 97,94 ± 0,26 | 96,69 ± 0,52 |
+| Gaussian NB | 96,20 ± 0,09 | 96,40 ± 0,48 | 95,07 ± 0,71 |
+| Logistic Regression | 98,17 ± 0,26 | 98,13 ± 0,31 | 93,64 ± 0,78 |
+| Extra Trees | 96,55 ± 0,22 | 96,71 ± 0,57 | 92,96 ± 0,85 |
+| Random Forest | 96,02 ± 0,29 | 95,80 ± 0,31 | 90,81 ± 1,16 |
+| Decision Tree | 42,76 ± 0,90 | 41,06 ± 1,14 | 27,19 ± 1,24 |
+
+Ở lần chia 80/20 của mức 261, F1 macro của SVM tuyến tính là 98,04%, LDA 97,47%, KNN 97,46%, SVM RBF 97,44%, MLP 97,05%.
+
+### 12.3. Tụt điểm do đông người hay do ít ảnh?
+
+Recall trung bình theo người (%), tách hai nhóm trên tập test:
+
+| Thuật toán | 133 người đủ ảnh, mô hình 133 | 133 người đó, mô hình 261 | 128 người mới (10–29 ảnh), mô hình 261 |
+|---|---:|---:|---:|
+| SVM tuyến tính | 98,7 | 98,0 | 97,9 |
+| LDA | 97,6 | 97,2 | 97,7 |
+| KNN (tự cài) | 98,1 | 98,0 | 97,3 |
+| SVM RBF | 98,5 | 98,1 | 96,2 |
+| MLP | 98,0 | 97,6 | 96,1 |
+| Gaussian NB | 96,7 | 96,5 | 94,1 |
+| Extra Trees | 96,6 | 96,8 | 88,0 |
+| Logistic Regression | 98,4 | 98,0 | 87,8 |
+| Random Forest | 95,6 | 95,4 | 85,1 |
+| Decision Tree | 40,7 | 37,2 | 15,1 |
+
+- **Đông người hơn chỉ làm điểm giảm rất ít** (trừ Decision Tree): 133 người cũ giảm không quá 0,7 điểm.
+- **Ít ảnh mới là nguyên nhân chính** làm Logistic Regression, Extra Trees và Random Forest tụt. LDA, SVM tuyến tính và KNN gần như không bị ảnh hưởng.
+- Hạn chế: hai mô hình dùng hai lần chia khác nhau, và mỗi người mới chỉ có vài ảnh test.
+
+### 12.4. Có phân biệt được nhóm đầu không?
+
+So SVM tuyến tính với từng thuật toán trên cùng 1.894 mẫu test của mức 261 (McNemar, kiểm định nhị thức chính xác trên các mẫu hai bên trả lời khác nhau;
+tính từ `results/scale/p261/predictions.csv`, chưa hiệu chỉnh cho việc so nhiều cặp):
+
+| So với | Chỉ SVM tuyến tính đúng | Chỉ thuật toán kia đúng | p |
+|---|---:|---:|---:|
+| SVM RBF | 9 | 5 | 0,42 |
+| KNN | 10 | 8 | 0,81 |
+| MLP | 19 | 9 | 0,09 |
+| LDA | 25 | 12 | 0,047 |
+| Logistic Regression | 38 | 7 | < 0,001 |
+
+SVM tuyến tính **chưa hơn SVM RBF, KNN, MLP một cách chắc chắn**.
+
+### 12.5. Người lạ
+
+500 người không nằm ở mức nào, mỗi người 1 ảnh (`results/scale/strangers.txt`), chấm ở ngưỡng Unknown của từng mức (`python eval_scale_strangers.py`).
+Tỉ lệ người lạ bị nhận thành người quen (%, càng thấp càng tốt):
+
+| Thuật toán | 109 người | 133 người | 261 người |
+|---|---:|---:|---:|
+| MLP | 3,8 | 5,0 | 4,0 |
+| SVM tuyến tính | 4,8 | 6,6 | 5,6 |
+| Logistic Regression | 2,2 | 1,8 | 5,6 |
+| KNN (tự cài) | 4,8 | 4,6 | 6,4 |
+| SVM RBF | 4,4 | 5,0 | 6,6 |
+| Extra Trees | 4,2 | 3,6 | 7,4 |
+| Random Forest | 6,0 | 7,4 | 16,2 |
+| LDA | 26,8 | 29,8 | 30,6 |
+| Gaussian NB | 66,0 | 64,2 | 62,4 |
+| Decision Tree | 100,0 | 100,0 | 100,0 |
+
+Không so trực tiếp với mục 7.3: bộ người lạ khác (ảnh của người khác trong `dataset/`, không phải bộ Kaggle).
+
+### 12.6. Chi phí ở 261 người
+
+Máy đo: Windows 11, 8 luồng, không GPU, **khác máy ở mục 6**, nên không so trực tiếp thời gian giữa hai mục.
+
+| Thuật toán | scores ở 109 (ms) | scores ở 261 (ms) | predict ở 261 (ms) | Huấn luyện (s) | Kích thước (MB) |
+|---|---:|---:|---:|---:|---:|
+| SVM tuyến tính | 88,63 | 510,38 | 3,79 | 3,4 | 58 |
+| SVM RBF | 90,18 | 502,30 | 4,89 | 6,8 | 57 |
+| LDA | 0,10 | 0,11 | 0,10 | 0,3 | 2 |
+| KNN (tự cài) | 8,46 | 10,33 | 10,49 | 0,0 | 16 |
+| MLP | 0,10 | 0,12 | 0,17 | 26,2 | 3 |
+| Logistic Regression | 0,10 | 0,11 | 0,10 | 0,9 | 1 |
+| Gaussian NB | 1,91 | 4,51 | 4,52 | 0,1 | 1 |
+| Extra Trees | 15,34 | 16,37 | 16,26 | 34,7 | 6.206 |
+| Random Forest | 18,22 | 15,39 | 15,59 | 572,9 | 3.390 |
+| Decision Tree | 0,07 | 0,08 | 0,08 | 109,8 | 14 |
+
+SVM phải tính độ tin cậy (`scores`) để loại người lạ, và bước này tăng khoảng 6 lần khi đi từ 109 lên 261 người.
+
+### 12.7. Tái lập
+
+```bash
+python build_scale_lists.py --exclude "<tên thư mục>"      # tạo results/scale/p<N>/images.txt
+# cắt mặt các ảnh còn thiếu: face_pipeline.ensure_face_cache(only=read_image_list("results/scale/p261/images.txt"))
+python benchmark.py --list results/scale/p109/images.txt --out results/scale/p109     # tương tự p133, p261 (261 người: khoảng 1 giờ 40 phút)
+python eval_scale_strangers.py                                                         # người lạ, ~20 phút
+python plot_scale.py                                                                   # biểu đồ
+```

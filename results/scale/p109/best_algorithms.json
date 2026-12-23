@@ -1,0 +1,22 @@
+{
+  "best": [
+    "SVM-linear",
+    "LogisticRegression"
+  ],
+  "rule": "F1 macro, hòa thì Accuracy, rồi predict_ms nhỏ hơn",
+  "f1_macro": [
+    0.9854340062277837,
+    0.9852925507511615
+  ],
+  "indistinguishable": true,
+  "cv_f1_mean": [
+    0.9794230035416363,
+    0.9816530183843849
+  ],
+  "cv_f1_std": [
+    0.005382687034459184,
+    0.0025643243675036735
+  ],
+  "cv_gap": 0.002230014842748651,
+  "note": "indistinguishable = chênh lệch F1 trung bình CV giữa hai thuật toán nhỏ hơn độ lệch chuẩn CV lớn hơn"
+}

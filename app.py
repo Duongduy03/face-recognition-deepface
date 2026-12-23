@@ -16,6 +16,7 @@ from config import (
 )
 import classifiers
 import train_model
+import train_person
 import ui
 import vector_db
 from face_pipeline import detect_faces, embed_face, ensure_face_cache
@@ -189,7 +190,42 @@ def page_chup_anh():
         if picture is not None:
             _process_capture(picture.getvalue(), person_name)
 
+    _train_section(person_name.strip())
     _sync_section()
+
+
+@st.fragment(run_every=3)      # tự cập nhật tiến độ, không chạy lại cả trang (camera giữ nguyên)
+def _train_section(person_name):
+    """Nút train người vừa chụp. Việc train chạy ở tiến trình riêng (train_person.py) nên không đóng băng app."""
+    with ui.card("3. Train người này",
+                 "Có 1 ảnh là bấm được, càng nhiều ảnh nhận càng đúng. Khoảng 1 phút sau là nhận diện được, "
+                 "rồi ngưỡng Unknown được tính lại ở nền thêm vài phút."):
+        status = train_person.read_status()
+        busy = bool(status) and status["state"] in train_person.RUNNING
+        count = len(train_person.photos(person_name))
+        if person_name:
+            st.caption(f"`{person_name}`: {count} ảnh trong dataset "
+                       f"(cần ít nhất {train_person.MIN_PHOTOS}). Kiểm tra đúng tên: gõ sai sẽ thành một người mới.")
+        if st.button("Train người này", type="primary", icon=":material/model_training:",
+                     disabled=busy or count < train_person.MIN_PHOTOS):
+            train_person.start(person_name)
+            st.rerun(scope="fragment")
+        st.caption(f"Chỉ train {' và '.join(DEMO_ALGORITHMS)}; các thuật toán khác không biết người mới.")
+
+        if not status:
+            return
+        who = status.get("person", "")
+        if status["state"] in ("preparing", "training"):
+            st.info(f"**{who}**: {status['message']} (đã {time.time() - status['started']:.0f} giây)",
+                    icon=":material/hourglass_top:")
+        elif status["state"] == "calibrating":
+            st.success(f"**{who}**: dùng được ngay (sau {status.get('ready_s', '?')} giây). Đang tính lại ngưỡng Unknown ở nền, "
+                       "app sẽ hơi chậm. Trang realtime: bấm STOP rồi START lại để nạp model mới.", icon=":material/check_circle:")
+        elif status["state"] == "done":
+            st.success(f"**{who}**: train xong sau {status.get('total_s', '?')} giây, đã gồm ngưỡng mới. "
+                       f"Model biết {status.get('n_people', '?')} người.", icon=":material/check_circle:")
+        else:
+            st.error(f"**{who}**: train thất bại. {status.get('message', '')}", icon=":material/error:")
 
 
 def _process_capture(bytes_data, person_name):
@@ -243,7 +279,7 @@ def _process_capture(bytes_data, person_name):
 def _sync_section():
     """Ảnh chụp chỉ nằm trong dataset/. Bước này giống `train_model.py --db`: embed dataset/, ghi vector
     vào PostgreSQL và tính lại ngưỡng Unknown một lần cho cả lô, không làm sau từng ảnh."""
-    with ui.card("3. Đồng bộ vector lên PostgreSQL",
+    with ui.card("4. Đồng bộ vector lên PostgreSQL",
                  "Bấm sau khi chụp đủ ảnh. Ảnh mới cần detect + embed nên có thể mất vài phút; "
                  "ảnh đã xử lý trước đó được lấy từ cache."):
         models = st.multiselect("Mô hình cần đồng bộ", MODEL_NAMES, default=available_models(SOURCE_NPZ),

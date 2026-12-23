@@ -1,0 +1,22 @@
+{
+  "may": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
+  "so_anh": 50,
+  "kich_thuoc_tb": [
+    194.86,
+    207.0
+  ],
+  "detect_ms": 1105.684350002557,
+  "embed_ms": 150.65969603136182,
+  "mo_hinh": {
+    "SVM-linear": {
+      "phan_loai_ms": 156.68268002569675,
+      "tong_ms": 1413.0267260596154,
+      "fps_end_to_end": 0.7077006977699657
+    },
+    "KNN": {
+      "phan_loai_ms": 23.89874800108373,
+      "tong_ms": 1280.2427940350026,
+      "fps_end_to_end": 0.7811018383850864
+    }
+  }
+}

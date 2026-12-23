@@ -1,0 +1,21 @@
+muc,n_test,a,b,chi_a_dung,chi_b_dung,p
+109 người (tập chính),1092,SVM-linear,DecisionTree,551,0,2.7133285516175262e-166
+109 người (tập chính),1092,SVM-linear,ExtraTrees,67,0,1.3552527156068805e-20
+109 người (tập chính),1092,SVM-linear,GaussianNB,28,2,8.67992639541626e-07
+109 người (tập chính),1092,SVM-linear,KNN,10,1,0.01171875
+109 người (tập chính),1092,SVM-linear,LDA,14,2,0.004180908203125
+109 người (tập chính),1092,SVM-linear,LogisticRegression,10,0,0.001953125
+109 người (tập chính),1092,SVM-linear,MLP,9,1,0.021484375
+109 người (tập chính),1092,SVM-linear,RandomForest,75,0,5.293955920339377e-23
+109 người (tập chính),1092,SVM-linear,SVM-RBF,5,0,0.0625
+109 người (tập chính),1092,SVM-RBF,KNN,10,6,0.454498291015625
+261 người,1894,SVM-linear,DecisionTree,1229,0,0.0
+261 người,1894,SVM-linear,ExtraTrees,61,6,1.4944372779199244e-12
+261 người,1894,SVM-linear,GaussianNB,40,5,7.878384167270269e-08
+261 người,1894,SVM-linear,KNN,10,8,0.8145294189453125
+261 người,1894,SVM-linear,LDA,25,12,0.04703102743951604
+261 người,1894,SVM-linear,LogisticRegression,38,7,3.1213096463034162e-06
+261 người,1894,SVM-linear,MLP,19,9,0.08715855330228806
+261 người,1894,SVM-linear,RandomForest,92,8,3.208563668244003e-19
+261 người,1894,SVM-linear,SVM-RBF,9,5,0.4239501953125
+261 người,1894,SVM-RBF,KNN,9,11,0.8238029479980469

@@ -5,6 +5,8 @@
 
     python train_model.py                       # config.DEMO_ALGORITHMS (SVM-linear + KNN)
     python train_model.py --algo SVM-RBF MLP    # thuật toán tùy chọn trong config.CLASSIFIER_NAMES
+    python train_model.py --train-list output/train_list/train.txt   # train trên danh sách ảnh riêng (build_train_list.py),
+                                                # cắt mặt các ảnh còn thiếu trong danh sách
 
 (2) KNN theo từng embedding trên cả dataset/ (chế độ cũ, nguồn "File .npz" và --db của app), lưu output/model_knn_<mô hình>.npz.
     Chú ý: chế độ này gọi ensure_face_cache(), detect MỌI ảnh trong dataset/ chưa có trong cache.
@@ -28,7 +30,7 @@ from config import (
     BENCH_EMBEDDING, CLASSIFIER_NAMES, DEMO_ALGORITHMS, MODEL_NAMES, OUTPUT_DIR, PIPELINE_FINGERPRINT,
     RESULTS_DIR, SEED, K, model_path, normalize_name,
 )
-from face_pipeline import ensure_face_cache, embed_dataset, load_bench_subset
+from face_pipeline import ensure_face_cache, embed_dataset, load_bench_subset, read_image_list
 from knn_func import KNN
 
 THRESHOLD_PERCENTILE = 95   # ngưỡng "Unknown": giữ lại 95% mẫu được nhận đúng
@@ -168,6 +170,8 @@ def main():
     parser.add_argument("--algo", nargs="+", choices=CLASSIFIER_NAMES, default=None,
                         help=f"Thuật toán phân loại cần train trên {BENCH_EMBEDDING} (mặc định khi không truyền gì: {DEMO_ALGORITHMS}). "
                              "Không dùng chung với --model / --db*")
+    parser.add_argument("--train-list", default=None,
+                        help="Chế độ thuật toán: train trên các ảnh trong file này (mỗi dòng <người>/<file>) thay vì tập benchmark")
     args = parser.parse_args()
     if args.person and args.db_prune:
         parser.error("--person không đi cùng --db-prune (sẽ xóa khỏi DB mọi người không nằm trong --person)")
@@ -179,12 +183,20 @@ def main():
     if args.algo and legacy:
         parser.error("--algo không đi cùng --model / --db / --db-recalibrate (pgvector và --model chỉ dành cho KNN theo embedding)")
 
+    if args.train_list and legacy:
+        parser.error("--train-list chỉ dùng cho chế độ thuật toán (không đi cùng --model / --db*)")
+
     if not legacy:   # chế độ thuật toán: không đối số = DEMO_ALGORITHMS
         algos = args.algo or DEMO_ALGORITHMS
-        faces_df = load_bench_subset()     # đọc cache, không detect
+        if args.train_list:
+            faces_df = ensure_face_cache(only=read_image_list(args.train_list))
+            source = args.train_list
+        else:
+            faces_df = load_bench_subset()     # đọc cache, không detect
+            source = "tập con của benchmark"
         X, _ = embed_dataset(BENCH_EMBEDDING, faces_df)
         y = faces_df["person"].to_numpy()
-        print(f"{BENCH_EMBEDDING}: {len(y)} ảnh, {len(set(y))} người (tập con của benchmark)")
+        print(f"{BENCH_EMBEDDING}: {len(y)} ảnh, {len(set(y))} người ({source})")
         for algo in algos:
             train_algorithm(algo, X, y)
         return

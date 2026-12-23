@@ -111,13 +111,20 @@ def _list_dataset_images(dataset_dir):
     return rows
 
 
-def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True, people=None):
+def read_image_list(path):
+    """File danh sách ảnh, mỗi dòng "<người>/<file>". Trả về set các cặp (người, file)."""
+    with open(path, encoding="utf-8") as f:
+        return {tuple(line.strip().split("/", 1)) for line in f if line.strip()}
+
+
+def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True, people=None, only=None):
     """Detect mỗi ảnh trong dataset đúng một lần.
 
     Khuôn mặt lớn nhất được lưu ở output/faces/<người>/<file> và ghi vào index.csv.
     Chạy lại chỉ xử lý ảnh mới. Nếu detect không ra mặt, dùng nguyên ảnh (detected = 0)
     để mẫu vẫn nằm trong tập đánh giá.
     people: chỉ detect và trả về ảnh của những người này (tên thư mục); None là cả dataset.
+    only: chỉ detect và trả về đúng các ảnh này (set cặp (người, file), xem read_image_list).
 
     Trả về DataFrame: person, filename, src_path, face_path, detected, confidence, detect_s.
     """
@@ -132,7 +139,8 @@ def ensure_face_cache(dataset_dir=DATASET_DIR, verbose=True, people=None):
     done["face_path"] = [os.path.join(FACES_CACHE_DIR, p, f) for p, f in zip(done["person"], done["filename"])]
     done_keys = set(zip(done["person"], done["filename"]))
 
-    images = [r for r in _list_dataset_images(dataset_dir) if people is None or r[0] in people]
+    images = [r for r in _list_dataset_images(dataset_dir)
+              if (people is None or r[0] in people) and (only is None or r in only)]
     todo = [r for r in images if r not in done_keys]
     if verbose and todo:
         print(f"Detect {len(todo)} ảnh mới ({len(done)} ảnh đã có trong cache)...")
@@ -218,7 +226,8 @@ def load_bench_subset(min_images=BENCH_MIN_IMAGES, subset_file=None):
 
     Danh sách người nằm trong results/algorithms/subset_people.txt (mỗi dòng một tên). Chưa có file thì tạo từ cache
     hiện tại (người có ít nhất min_images ảnh). Từ đó trở đi luôn dùng đúng danh sách trong file, dù cache có thêm
-    người mới, để các lần chạy so sánh được với nhau. Số ảnh của mỗi người thì vẫn là mọi ảnh đang có trong cache.
+    người mới, để các lần chạy so sánh được với nhau. Ảnh cũng cố định theo subset_images.txt cạnh file đó (nếu có),
+    nên cắt thêm mặt để train không làm đổi số liệu benchmark.
     """
     subset_file = subset_file or os.path.join(ALGO_RESULTS_DIR, "subset_people.txt")
     if os.path.exists(subset_file):
@@ -232,6 +241,12 @@ def load_bench_subset(min_images=BENCH_MIN_IMAGES, subset_file=None):
         print(f"Đã tạo {subset_file} ({len(people)} người có ≥ {min_images} ảnh trong cache)")
 
     df = load_cached_faces(people=people)
+    images_file = os.path.join(os.path.dirname(subset_file), "subset_images.txt")
+    if os.path.exists(images_file):
+        keys = read_image_list(images_file)
+        df = df[[k in keys for k in zip(df["person"], df["filename"])]].reset_index(drop=True)
+        if len(df) < len(keys):
+            print(f"Cảnh báo: thiếu {len(keys) - len(df)} ảnh của {images_file} trong dataset/ hoặc cache")
     missing = sorted(set(people) - set(df["person"]))
     if missing:
         print(f"Cảnh báo: {len(missing)} người trong {subset_file} không còn ảnh hợp lệ trong cache: {missing[:5]}...")

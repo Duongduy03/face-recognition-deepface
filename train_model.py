@@ -59,8 +59,14 @@ def calibrate_confidence_threshold(algo, X, y, folds=5):
 
     Leave-one-out (như calibrate_threshold) không khả thi với thuật toán phải huấn luyện lại mỗi lần (SVM, Random Forest, MLP).
     """
+    # Người có ít hơn `folds` ảnh luôn nằm trong phần train: nếu một fold thiếu hẳn người đó, điểm "ovr" của SVM ở fold ấy
+    # thấp đi 1 (ít người hơn) và kéo ngưỡng xuống, khiến gần như không còn ai bị coi là Unknown.
+    names, counts = np.unique(y, return_counts=True)
+    rare = np.isin(y, names[counts < folds])
+    rest, always = np.where(~rare)[0], np.where(rare)[0]
     kept = []
-    for tr, te in StratifiedKFold(n_splits=folds, shuffle=True, random_state=SEED).split(X, y):
+    for tr, te in StratifiedKFold(n_splits=folds, shuffle=True, random_state=SEED).split(X[rest], y[rest]):
+        tr, te = np.concatenate([rest[tr], always]), rest[te]
         model = classifiers.build(algo).fit(X[tr], y[tr])
         pred = model.predict(X[te])
         conf = classifiers.scores(model, X[te]).max(axis=1)

@@ -1,2 +1,2 @@
 algo,n_faces,seconds,display_fps,worker_fps,detect_ms_median,detect_ms_p95,embed_ms_median,time_to_label_s_median,time_to_label_s_p95,label_accuracy,flicker_per_min,flicker_per_track,id_switches,appearances,unlabeled_appearances,wrong_unknown_frames,labeled_face_frames,unmatched_result_frames,result_lag_ms_median,frames_dropped,worker_cycles,worker_thread_leaked,error
-KNN,3,30.0,25.0,25.09,14.2,22.7,206.3,0.52,0.88,1.0,0.0,0.0,0,11,2,0,1670,223,46.0,0,30,False,
+GaussianNB,1,30.0,30.0,29.96,14.4,23.3,196.1,0.44,0.53,0.8143,2.0,0.25,0,4,0,132,711,91,31.0,0,30,False,

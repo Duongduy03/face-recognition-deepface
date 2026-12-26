@@ -1,2 +1,0 @@
-algo,n_faces,seconds,display_fps,worker_fps,detect_ms_median,detect_ms_p95,embed_ms_median,time_to_label_s_median,time_to_label_s_p95,label_accuracy,flicker_per_min,flicker_per_track,id_switches,appearances,unlabeled_appearances,wrong_unknown_frames,labeled_face_frames,unmatched_result_frames,result_lag_ms_median,frames_dropped,worker_cycles,worker_thread_leaked,error
-ExtraTrees,1,30.0,30.0,29.93,14.7,23.2,240.7,0.53,0.6,0.6896,2.0,0.25,0,4,0,217,699,92,31.0,0,30,False,

@@ -57,3 +57,6 @@ test_*.py
 
 # venv Linux dung cho realtime (docs/realtime)
 .venv-linux/
+
+# Báo cáo Word và số liệu báo cáo cục bộ (không push lên git)
+baocao/

@@ -160,46 +160,59 @@ def draw_vietnamese_text(img_bgr, text, pos, font_size=24, color=(0, 255, 0)):
 # PAGE 1: CHỤP ẢNH
 # =========================
 def page_chup_anh():
-    ui.page_header("Thu thập dữ liệu", "Chụp ảnh khuôn mặt với DeepFace RetinaFace Detection")
+    ui.page_header(
+        "Thu thập dữ liệu",
+        "Chụp ảnh khuôn mặt qua webcam, huấn luyện nhanh cho người mới và đồng bộ lên cơ sở dữ liệu.",
+        meta=[("Detector", DETECTOR_BACKEND), ("Mục tiêu", f"{TARGET_IMAGES_PER_PERSON} ảnh / người")],
+    )
 
-    with ui.card("1. Thông tin", "Tên người sẽ được dùng làm tên thư mục trong dataset."):
-        person_name = normalize_name(st.text_input(
-            "Nhập tên (có thể có dấu, ví dụ: Mạnh, Khang, Nguyễn Văn A):",
-            "",
-        ))
+    col_info, col_cam = st.columns([5, 7], gap="large")
+    with col_info:
+        with ui.card("Thông tin người dùng", "Tên người sẽ được dùng làm tên thư mục trong dataset.", step=1):
+            person_name = normalize_name(st.text_input(
+                "Tên hoặc mã định danh (có thể có dấu, ví dụ: Mạnh, Khang, Nguyễn Văn A)",
+                "",
+            ))
 
-        if person_name.strip():
-            person_folder_path = os.path.join(DATASET_DIR, person_name.strip())
-            current_count = 0
-            if os.path.exists(person_folder_path):
-                current_count = len(
-                    [
-                        f
-                        for f in os.listdir(person_folder_path)
-                        if os.path.isfile(os.path.join(person_folder_path, f))
-                    ]
-                )
-            st.caption(f"Hiện có {current_count}/{TARGET_IMAGES_PER_PERSON} ảnh của `{person_name}` trong dataset.")
-            st.progress(min(current_count / TARGET_IMAGES_PER_PERSON, 1.0))
-        else:
-            st.warning("Hãy nhập tên trước khi chụp ảnh.")
+            if person_name.strip():
+                person_folder_path = os.path.join(DATASET_DIR, person_name.strip())
+                current_count = 0
+                if os.path.exists(person_folder_path):
+                    current_count = len(
+                        [
+                            f
+                            for f in os.listdir(person_folder_path)
+                            if os.path.isfile(os.path.join(person_folder_path, f))
+                        ]
+                    )
+                st.caption(f"Hiện có {current_count}/{TARGET_IMAGES_PER_PERSON} ảnh của `{person_name}` trong dataset.")
+                st.progress(min(current_count / TARGET_IMAGES_PER_PERSON, 1.0))
+            else:
+                st.warning("Hãy nhập tên trước khi chụp ảnh.")
 
-    with ui.card("2. Chụp ảnh", "Chụp gần, đủ sáng; hệ thống lưu khuôn mặt lớn nhất trong khung hình."):
-        picture = st.camera_input("Chụp ảnh khuôn mặt", key="camera_capture", label_visibility="collapsed")
+    with col_cam:
+        with ui.card("Chụp ảnh khuôn mặt", "Chụp gần, đủ sáng; hệ thống tự cắt và lưu khuôn mặt lớn nhất trong khung hình.", step=2, emphasis=True):
+            picture = st.camera_input("Chụp ảnh khuôn mặt", key="camera_capture", label_visibility="collapsed")
 
-        if picture is not None:
-            _process_capture(picture.getvalue(), person_name)
+            if picture is not None:
+                _process_capture(picture.getvalue(), person_name)
 
-    _train_section(person_name.strip())
-    _sync_section()
+    col_train, col_sync = st.columns(2, gap="large")
+    with col_train:
+        _train_section(person_name.strip())
+    with col_sync:
+        _sync_section()
 
 
 @st.fragment(run_every=3)      # tự cập nhật tiến độ, không chạy lại cả trang (camera giữ nguyên)
 def _train_section(person_name):
     """Nút train người vừa chụp. Việc train chạy ở tiến trình riêng (train_person.py) nên không đóng băng app."""
-    with ui.card("3. Train người này",
-                 "Có 1 ảnh là bấm được, càng nhiều ảnh nhận càng đúng. Khoảng 1 phút sau là nhận diện được, "
-                 "rồi ngưỡng Unknown được tính lại ở nền thêm vài phút."):
+    with ui.card(
+        "Train người này",
+        "Có 1 ảnh là bấm được, càng nhiều ảnh nhận càng đúng. Khoảng 1 phút sau là nhận diện được, "
+        "rồi ngưỡng Unknown được tính lại ở nền thêm vài phút.",
+        step=3,
+    ):
         status = train_person.read_status()
         busy = bool(status) and status["state"] in train_person.RUNNING
         count = len(train_person.photos(person_name))
@@ -279,9 +292,12 @@ def _process_capture(bytes_data, person_name):
 def _sync_section():
     """Ảnh chụp chỉ nằm trong dataset/. Bước này giống `train_model.py --db`: embed dataset/, ghi vector
     vào PostgreSQL và tính lại ngưỡng Unknown một lần cho cả lô, không làm sau từng ảnh."""
-    with ui.card("4. Đồng bộ vector lên PostgreSQL",
-                 "Bấm sau khi chụp đủ ảnh. Ảnh mới cần detect + embed nên có thể mất vài phút; "
-                 "ảnh đã xử lý trước đó được lấy từ cache."):
+    with ui.card(
+        "Đồng bộ vector lên PostgreSQL",
+        "Bấm sau khi chụp đủ ảnh. Ảnh mới cần detect + embed nên có thể mất vài phút; "
+        "ảnh đã xử lý trước đó được lấy từ cache.",
+        step=4,
+    ):
         models = st.multiselect("Mô hình cần đồng bộ", MODEL_NAMES, default=available_models(SOURCE_NPZ),
                                 key="sync_models")
         if not st.button("Đồng bộ lên DB", type="primary", icon=":material/cloud_upload:", disabled=not models):
@@ -309,12 +325,16 @@ def _sync_section():
 # PAGE 2: NHẬN DIỆN ẢNH UPLOAD
 # =========================
 def page_nhan_dien(model_name, source=SOURCE_NPZ):
-    st.markdown('<div class="main-title">NHẬN DIỆN KHUÔN MẶT</div>', unsafe_allow_html=True)
     use_algo = source == SOURCE_ALGO
-    st.markdown(
-        f'<div class="sub-title">DeepFace RetinaFace + '
-        f'{BENCH_EMBEDDING + " Embedding + " + str(model_name) if use_algo else str(model_name) + " Embedding + KNN"}</div>',
-        unsafe_allow_html=True,
+    header_meta = (
+        [("Detector", DETECTOR_BACKEND), ("Embedding", BENCH_EMBEDDING), ("Thuật toán", model_name)]
+        if use_algo
+        else [("Detector", DETECTOR_BACKEND), ("Embedding", model_name), ("Bộ phân loại", "KNN")]
+    )
+    ui.page_header(
+        "Nhận diện khuôn mặt",
+        "Tải ảnh tĩnh để phát hiện khuôn mặt, trích xuất vector đặc trưng và phân loại danh tính.",
+        meta=header_meta,
     )
 
     if model_name is None:
@@ -346,9 +366,9 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
             "Kết quả nhận diện có thể sai."
         )
 
-    left, right = st.columns([2, 3], gap="large")
+    left, right = st.columns([5, 7], gap="large")
     with left:
-        with ui.card("Ảnh đầu vào", "Hỗ trợ JPG, JPEG, PNG; có thể có nhiều khuôn mặt trong ảnh."):
+        with ui.card("Ảnh đầu vào", "Hỗ trợ JPG, JPEG, PNG; có thể có nhiều khuôn mặt trong cùng một ảnh."):
             uploaded_img = st.file_uploader("Chọn ảnh để nhận diện", type=["jpg", "jpeg", "png"],
                                             label_visibility="collapsed")
             if use_algo:
@@ -360,9 +380,13 @@ def page_nhan_dien(model_name, source=SOURCE_NPZ):
                     f"{'không dùng' if thr is None else round(thr, 3)} (khoảng cách Euclid trên embedding đã L2-normalize)."
                 )
     with right:
-        with ui.card("Kết quả"):
+        with ui.card("Kết quả nhận diện", emphasis=True):
             if uploaded_img is None:
-                st.caption("Tải ảnh lên để xem kết quả nhận diện.")
+                ui.empty_state(
+                    "Chưa có ảnh để phân tích",
+                    "Chọn một ảnh chân dung hoặc ảnh nhóm ở cột bên trái. Hệ thống sẽ vẽ khung khuôn mặt, "
+                    "hiển thị tên nhận diện và bảng điểm tin cậy ngay tại đây.",
+                )
             else:
                 _recognize_upload(uploaded_img, model_name, knn_model, algo_model, algo_meta, source)
 
@@ -467,7 +491,7 @@ def _recognize_upload(uploaded_img, model_name, knn_model, algo_model=None, algo
             f"Mô hình {model_name} ({source}), K={knn_model.K}, ngưỡng Unknown = "
             f"{'không dùng' if thr is None else round(thr, 3)} (khoảng cách Euclid trên embedding đã L2-normalize)."
         )
-    st.dataframe(pd.DataFrame(details), hide_index=True)
+    st.dataframe(pd.DataFrame(details), hide_index=True, width="stretch")
 
 
 # =========================
@@ -479,8 +503,6 @@ def _results_path(name):
 
 def page_so_sanh_embedding():
     """Phụ lục: so sánh 9 embedding (cùng dùng KNN), số liệu từ benchmark_embeddings.py trên 62 người LFW."""
-    st.caption("Phụ lục: so sánh 9 bộ embedding của DeepFace, cả 9 đều dùng KNN. Số liệu đo trên 62 người LFW (benchmark_embeddings.py).")
-
     if not os.path.exists(_results_path("metrics.csv")):
         st.error("Chưa có kết quả. Hãy chạy `python benchmark_embeddings.py` rồi `python plot_results.py --kind embeddings`.")
         return
@@ -493,26 +515,27 @@ def page_so_sanh_embedding():
     if os.path.exists(_results_path("run_info.json")):
         with open(_results_path("run_info.json"), encoding="utf-8") as f:
             info = json.load(f)
-        st.caption(
-            f"Dataset: {info['n_people']} người, {info['n_images']} ảnh "
+        ui.run_strip(
+            f"Phụ lục 9 bộ embedding DeepFace (cùng dùng KNN trên LFW): "
+            f"<strong>{info['n_people']} người</strong>, <strong>{info['n_images']} ảnh</strong> "
             f"(train {info['n_train']} / test {info['n_test']}), K={info['K']}, detector {info['detector']}. "
             f"CPU: {info['processor']} ({info['cpu_count']} luồng)."
         )
+    else:
+        ui.run_strip("Phụ lục: so sánh 9 bộ embedding của DeepFace, cả 9 đều dùng KNN (benchmark_embeddings.py).")
 
     fps = pd.read_csv(_results_path("fps.csv")) if os.path.exists(_results_path("fps.csv")) else None
 
     top = metrics.loc[metrics["f1_macro"].idxmax()]
     kpis = [
-        ("Số mô hình", str(len(metrics))),
-        ("Tốt nhất theo F1", best[0] if best else top["model"]),
+        ("Số mô hình", str(len(metrics)), "DeepFace + KNN"),
+        ("Tốt nhất theo F1", best[0] if best else top["model"], "Xếp hạng 1"),
         ("F1 cao nhất", f"{top['f1_macro']:.4f}", top["model"]),
     ]
     if fps is not None and "fps_end_to_end" in fps:
         fastest = fps.loc[fps["fps_end_to_end"].idxmax()]
         kpis.append(("FPS end-to-end cao nhất", f"{fastest['fps_end_to_end']:.2f}", fastest["model"]))
-    for col, (label, value, *note) in zip(st.columns(len(kpis)), kpis):
-        with col, st.container(border=True):
-            st.metric(label, value, delta=note[0] if note else None, delta_color="off", delta_arrow="off")
+    ui.kpi_strip(kpis)
 
     tab_metrics, tab_fps, tab_charts, tab_fail = st.tabs(["Độ đo", "Tốc độ", "Biểu đồ", "Ca nhận diện sai"])
 
@@ -530,8 +553,7 @@ def page_so_sanh_embedding():
             )
             if best:
                 st.caption("2 mô hình tốt nhất theo F1:")
-                ui.badge(f"{best[0]}", "green")
-                ui.badge(f"{best[1]}", "green")
+                ui.pills(best[:2], tone="jade")
 
     with tab_fps:
         if fps is None:
@@ -582,62 +604,113 @@ def page_so_sanh_algo():
     if os.path.exists(path("run_info.json")):
         with open(path("run_info.json"), encoding="utf-8") as f:
             info = json.load(f)
-        st.caption(
-            f"Embedding {info['embedding']} cố định cho cả 10 thuật toán. Dữ liệu: {info['n_people']} người, {info['n_images']} ảnh "
+        ui.run_strip(
+            f"Embedding <strong>{info['embedding']}</strong> cố định cho cả {len(metrics)} thuật toán. "
+            f"Dữ liệu: <strong>{info['n_people']} người</strong>, <strong>{info['n_images']} ảnh</strong> "
             f"(train {info['n_train']} / test {info['n_test']}, chia 80/20 phân tầng, seed {info['seed']}). "
             f"CPU: {info['processor']} ({info['cpu_count']} luồng)."
         )
 
-    st.subheader("6 độ đo trên tập test (một lần chia)")
-    cols = ["algorithm", "accuracy", "precision_macro", "recall_macro", "f1_macro", "top3_accuracy", "cohen_kappa"]
-    st.dataframe(metrics[cols].round(4), hide_index=True, width="stretch")
-    msg = f"2 thuật toán đứng đầu theo quy tắc đặt trước: **{best['best'][0]}**, **{best['best'][1]}**."
-    if best.get("indistinguishable"):
-        msg += " Chênh lệch giữa hai thuật toán này nhỏ hơn độ lệch chuẩn của 5-fold CV, nên chưa thể nói thuật toán nào tốt hơn."
-    st.success(msg)
+    top = metrics.loc[metrics["f1_macro"].idxmax()]
+    kpis = [
+        ("Số thuật toán", str(len(metrics)), f"Trên {BENCH_EMBEDDING}"),
+        ("Đứng đầu theo F1", best["best"][0] if best.get("best") else top["algorithm"], "Theo quy tắc xếp hạng"),
+        ("F1 cao nhất", f"{top['f1_macro']:.4f}", top["algorithm"]),
+    ]
+    if "fps_end_to_end" in timing.columns:
+        fastest = timing.loc[timing["fps_end_to_end"].idxmax()]
+        kpis.append(("FPS end-to-end cao nhất", f"{fastest['fps_end_to_end']:.2f}", fastest["algorithm"]))
+    ui.kpi_strip(kpis)
 
-    st.subheader("5-fold cross-validation")
-    st.dataframe(cv.round(4), hide_index=True, width="stretch")
-    st.caption("Trung bình và độ lệch chuẩn (ddof = 1) trên 5 fold. Khi các thuật toán chênh nhau ít hơn độ lệch chuẩn thì thứ hạng không chắc chắn.")
+    tab_metrics, tab_speed, tab_charts, tab_fail = st.tabs([
+        "Độ đo & CV",
+        "Tốc độ",
+        "Biểu đồ",
+        "Ca nhận diện sai",
+    ])
 
-    st.subheader("Tốc độ và kích thước")
-    tcols = ["algorithm", "fit_s", "predict_ms", "scores_ms", "model_mb", "fps_embed_classify", "fps_end_to_end"]
-    st.dataframe(timing[[c for c in tcols if c in timing.columns]].round(3), hide_index=True, width="stretch")
-    shared = info.get("timing", {}).get("shared")
-    st.caption(
-        "predict_ms: một vector chỉ lấy nhãn; scores_ms: lấy thêm độ tin cậy (cần để loại Unknown). "
-        + (f"Detect {shared['detect_ms']:.0f} ms và embed {shared['embed_ms']:.0f} ms mỗi ảnh là chi phí chung cho cả 10 thuật toán, "
-           "nên FPS end-to-end gần như bằng nhau." if shared else "")
-    )
+    with tab_metrics:
+        with ui.card("6 độ đo trên tập test (một lần chia)"):
+            cols = ["algorithm", "accuracy", "precision_macro", "recall_macro", "f1_macro", "top3_accuracy", "cohen_kappa"]
+            score_cols = ["accuracy", "precision_macro", "recall_macro", "f1_macro", "top3_accuracy", "cohen_kappa"]
+            st.dataframe(
+                metrics[cols].round(4),
+                hide_index=True,
+                width="stretch",
+                column_config={
+                    c: st.column_config.ProgressColumn(c, min_value=0.0, max_value=1.0, format="%.4f")
+                    for c in score_cols if c in metrics
+                },
+            )
+            msg = f"2 thuật toán đứng đầu theo quy tắc đặt trước: **{best['best'][0]}**, **{best['best'][1]}**."
+            if best.get("indistinguishable"):
+                msg += " Chênh lệch giữa hai thuật toán này nhỏ hơn độ lệch chuẩn của 5-fold CV, nên chưa thể nói thuật toán nào tốt hơn."
+            st.success(msg)
 
-    st.subheader("Biểu đồ")
-    charts = [("f1_ranking.png", "Xếp hạng F1"), ("metrics_heatmap.png", "6 độ đo"),
-              ("speed_vs_f1.png", "Độ chính xác so với tốc độ"), ("time_and_size.png", "Chi phí"),
-              ("failure_breakdown.png", "Các loại ca lỗi"), ("overlap_hist.png", "Một mẫu bị sai bởi bao nhiêu thuật toán")]
-    charts += [(f"confusion_{a}.png", f"Ma trận nhầm lẫn: {a}") for a in best["best"]]
-    for fname, caption in charts:
-        if os.path.exists(path(fname)):
-            st.image(path(fname), caption=caption, width="stretch")
+        with ui.card(
+            "5-fold cross-validation",
+            "Trung bình và độ lệch chuẩn (ddof = 1) trên 5 fold. Khi các thuật toán chênh nhau ít hơn độ lệch chuẩn thì thứ hạng không chắc chắn.",
+        ):
+            st.dataframe(cv.round(4), hide_index=True, width="stretch")
 
-    st.subheader("Các trường hợp nhận diện sai")
-    st.caption("Mỗi ảnh: bên trái là ảnh test, bên phải là mẫu train gần nhất thuộc người bị dự đoán nhầm. "
-               "'_all_wrong' là các mẫu mà cả 10 thuật toán cùng sai.")
-    options = list(metrics["algorithm"]) + (["_all_wrong"] if os.path.isdir(path(os.path.join("failures", "_all_wrong"))) else [])
-    choice = st.selectbox("Chọn thuật toán", options, index=options.index(best["best"][0]) if best["best"][0] in options else 0)
-    fail_dir = path(os.path.join("failures", choice))
-    if os.path.isdir(fail_dir):
-        cols_ui = st.columns(3)
-        for i, fn in enumerate(sorted(os.listdir(fail_dir))[:12]):
-            cols_ui[i % 3].image(os.path.join(fail_dir, fn), width="stretch")
-    else:
-        st.info("Chưa có ảnh lỗi cho lựa chọn này.")
+    with tab_speed:
+        shared = info.get("timing", {}).get("shared")
+        timing_desc = (
+            "predict_ms: một vector chỉ lấy nhãn; scores_ms: lấy thêm độ tin cậy (cần để loại Unknown). "
+            + (f"Detect {shared['detect_ms']:.0f} ms và embed {shared['embed_ms']:.0f} ms mỗi ảnh là chi phí chung cho cả 10 thuật toán, "
+               "nên FPS end-to-end gần như bằng nhau." if shared else "")
+        )
+        with ui.card("Tốc độ xử lý và kích thước mô hình", timing_desc):
+            tcols = ["algorithm", "fit_s", "predict_ms", "scores_ms", "model_mb", "fps_embed_classify", "fps_end_to_end"]
+            st.dataframe(timing[[c for c in tcols if c in timing.columns]].round(3), hide_index=True, width="stretch")
+
+    with tab_charts:
+        wide_charts = [
+            ("f1_ranking.png", "Xếp hạng F1"),
+            ("metrics_heatmap.png", "6 độ đo trên 10 thuật toán"),
+            ("speed_vs_f1.png", "Độ chính xác so với tốc độ"),
+            ("time_and_size.png", "Chi phí thời gian và dung lượng"),
+            ("failure_breakdown.png", "Các loại ca lỗi"),
+            ("overlap_hist.png", "Một mẫu bị sai bởi bao nhiêu thuật toán"),
+        ]
+        for fname, caption in wide_charts:
+            if os.path.exists(path(fname)):
+                with ui.card(caption):
+                    st.image(path(fname), width="stretch")
+
+        cm_charts = [
+            (f"confusion_{a}.png", f"Ma trận nhầm lẫn: {a}")
+            for a in best["best"]
+            if os.path.exists(path(f"confusion_{a}.png"))
+        ]
+        if cm_charts:
+            cols_cm = st.columns(len(cm_charts), gap="medium")
+            for col, (fname, caption) in zip(cols_cm, cm_charts):
+                with col, ui.card(caption):
+                    st.image(path(fname), width="stretch")
+
+    with tab_fail:
+        with ui.card(
+            "Các trường hợp nhận diện sai",
+            "Mỗi ảnh: bên trái là ảnh test, bên phải là mẫu train gần nhất thuộc người bị dự đoán nhầm. "
+            "'_all_wrong' là các mẫu mà cả 10 thuật toán cùng sai.",
+        ):
+            options = list(metrics["algorithm"]) + (["_all_wrong"] if os.path.isdir(path(os.path.join("failures", "_all_wrong"))) else [])
+            choice = st.selectbox("Chọn thuật toán", options, index=options.index(best["best"][0]) if best["best"][0] in options else 0)
+            fail_dir = path(os.path.join("failures", choice))
+            if os.path.isdir(fail_dir):
+                cols_ui = st.columns(3)
+                for i, fn in enumerate(sorted(os.listdir(fail_dir))[:12]):
+                    cols_ui[i % 3].image(os.path.join(fail_dir, fn), width="stretch")
+            else:
+                st.info("Chưa có ảnh lỗi cho lựa chọn này.")
 
 
 def page_so_sanh():
-    st.markdown('<div class="main-title">SO SÁNH CÁC MÔ HÌNH</div>', unsafe_allow_html=True)
-    st.markdown(
-        '<div class="sub-title">So sánh 10 thuật toán phân loại (benchmark.py) và phụ lục so sánh 9 embedding</div>',
-        unsafe_allow_html=True,
+    ui.page_header(
+        "So sánh các mô hình",
+        "Đánh giá 10 thuật toán phân loại trên embedding ArcFace và phụ lục so sánh 9 bộ embedding.",
+        meta=[("Embedding chính", BENCH_EMBEDDING), ("Thuật toán demo", " / ".join(DEMO_ALGORITHMS))],
     )
     tab_algo, tab_embed = st.tabs(["10 thuật toán phân loại", "Phụ lục: 9 embedding"])
     with tab_algo:
@@ -651,7 +724,11 @@ def page_so_sanh():
 # =========================
 def page_realtime(model_name):
     """Phần mỏng: kiểm tra model rồi giao cho realtime_page.render (import lười, thiếu streamlit-webrtc thì báo lệnh cài)."""
-    st.markdown('<div class="main-title">NHẬN DIỆN REALTIME</div>', unsafe_allow_html=True)
+    ui.page_header(
+        "Nhận diện realtime",
+        "Phát hiện và nhận diện khuôn mặt trực tiếp qua webcam trình duyệt với theo dõi khung theo thời gian thực.",
+        meta=[("Detector", REALTIME_DETECTOR), ("Embedding", BENCH_EMBEDDING), ("Thuật toán", model_name)],
+    )
     if not algo_models():
         st.error(
             "Chưa có model nào.\n\nHãy chạy `python train_model.py` (SVM tuyến tính + KNN trên ArcFace).",
@@ -679,35 +756,50 @@ def page_realtime(model_name):
 # =========================
 def main():
     ui.sidebar_brand()
-    st.sidebar.title("🎯 Menu")
-    choice = st.sidebar.radio("Chọn chức năng", ["📸 Chụp ảnh", "🔍 Nhận diện", "🎥 Nhận diện realtime", "📊 So sánh mô hình"])
+    ui.sidebar_nav_anchor("Chức năng")
+    choice = st.sidebar.radio(
+        "Chọn chức năng",
+        ["Chụp ảnh", "Nhận diện", "Nhận diện realtime", "So sánh mô hình"],
+        label_visibility="collapsed",
+    )
 
     model_name = None
     source = SOURCE_NPZ
-    if choice == "🔍 Nhận diện":
+    if choice == "Nhận diện":
+        st.sidebar.divider()
         sources = ([SOURCE_ALGO] if algo_models() else []) + [SOURCE_NPZ] + ([SOURCE_PG] if pg_models() else [])
         if len(sources) > 1:   # SOURCE_PG chỉ hiện khi PostgreSQL đang chạy và đã có dữ liệu
             source = st.sidebar.radio("Nguồn mô hình", sources)
         if source == SOURCE_ALGO:
             # đủ 10 thuật toán, 2 thuật toán demo ở đầu; thuật toán chưa train vẫn hiện nhưng có nhãn "(chưa train)"
             model_name = st.sidebar.selectbox("Thuật toán", classifiers.display_order(), format_func=algo_label)
-            st.sidebar.info(f"**Embedding:** {BENCH_EMBEDDING}\n\n**Thuật toán:** {model_name}\n\n**Detector:** {DETECTOR_BACKEND}")
+            ui.sidebar_specs(
+                "Cấu hình nhận diện",
+                [("Embedding", BENCH_EMBEDDING), ("Thuật toán", model_name), ("Detector", DETECTOR_BACKEND)],
+            )
         else:
             models = available_models(source)
             if models:
                 model_name = st.sidebar.selectbox("Mô hình embedding", models)
-                st.sidebar.info(f"**Model:** {model_name}\n\n**Detector:** {DETECTOR_BACKEND}")
+                ui.sidebar_specs(
+                    "Cấu hình nhận diện",
+                    [("Model", model_name), ("Nguồn", source), ("Detector", DETECTOR_BACKEND)],
+                )
 
     rt_model = None
-    if choice == "🎥 Nhận diện realtime":   # khối riêng, không đụng khối "🔍 Nhận diện" ở trên
+    if choice == "Nhận diện realtime":   # khối riêng, không đụng khối "Nhận diện" ở trên
+        st.sidebar.divider()
         rt_model = st.sidebar.selectbox("Thuật toán", classifiers.display_order(), format_func=algo_label, key="rt_algo")
-        st.sidebar.info(f"**Embedding:** {BENCH_EMBEDDING}\n\n**Thuật toán:** {rt_model}\n\n**Detector realtime:** {REALTIME_DETECTOR}")
+        ui.sidebar_specs(
+            "Cấu hình realtime",
+            [("Embedding", BENCH_EMBEDDING), ("Thuật toán", rt_model), ("Detector", REALTIME_DETECTOR)],
+        )
 
-    if choice == "📸 Chụp ảnh":
+    if choice == "Chụp ảnh":
         page_chup_anh()
-    elif choice == "🔍 Nhận diện":
+    elif choice == "Nhận diện":
         page_nhan_dien(model_name, source)
-    elif choice == "🎥 Nhận diện realtime":
+    elif choice == "Nhận diện realtime":
         page_realtime(rt_model)
     else:
         page_so_sanh()

@@ -185,21 +185,24 @@ có trong cache (hiện khoảng 17.700 ảnh, vài giờ trên CPU). Chi tiết
 ### Bước 5: Train
 
 ```bash
-python train_model.py                       # 2 thuật toán demo (SVM-linear + KNN) trên ArcFace -> output/model_ArcFace_*.{joblib,npz}
-python train_model.py --algo SVM-RBF MLP    # thuật toán khác trong 10 thuật toán
-python train_model.py --model ArcFace       # KNN theo embedding trên cả dataset/ -> output/model_knn_ArcFace.npz (chế độ cũ)
+python train_model.py                                           # 2 thuật toán demo (SVM-linear + KNN) trên tập benchmark 109 người -> output/model_ArcFace_*.{joblib,npz}
+python train_model.py --train-list output/train_list/train.txt  # train 2 thuật toán demo trên danh sách mở rộng (cắt mặt ảnh còn thiếu; hiện: 170 người / 13.221 ảnh)
+python train_model.py --algo SVM-RBF MLP                        # thuật toán khác trong 10 thuật toán
+python train_person.py "<Tên thư mục>"                          # thêm nhanh 1 người mới vào 2 model demo (chạy nền 2 giai đoạn; cũng có nút trên trang Chụp ảnh)
+python train_model.py --model ArcFace                           # KNN theo embedding trên cả dataset/ -> output/model_knn_ArcFace.npz (chế độ cũ)
 ```
 
-Để **cả 10 thuật toán** chọn được trong app, train nốt 8 thuật toán còn lại (một lần, khoảng 10–15 phút CPU, thêm ~2,5 GB vào `output/` do Random Forest ~0,8 GB và Extra Trees ~1,6 GB):
+Để **cả 10 thuật toán** chọn được trong app, train nốt 8 thuật toán còn lại (một lần, khoảng 10–15 phút CPU trên tập 109 người, thêm ~2,5 GB vào `output/` do Random Forest ~0,8 GB và Extra Trees ~1,6 GB):
 
 ```bash
 python train_model.py --algo SVM-RBF LogisticRegression RandomForest ExtraTrees DecisionTree GaussianNB LDA MLP
 ```
 
-Hai chế độ đầu train trên tập con của benchmark (109 người, đọc cache khuôn mặt, **không detect**), ngưỡng Unknown tính bằng dự đoán
-out-of-fold 5-fold (percentile 5 của độ tin cậy). Chỉ chế độ cũ (`--model`) mới gọi `ensure_face_cache()`. Không truyền gì thì train
-`config.DEMO_ALGORITHMS`; `--algo` không đi cùng `--model` / `--db`. Người mới chụp trong app chưa nằm trong mô hình `--algo` cho đến khi
-có ảnh của họ trong cache khuôn mặt và `benchmark.py`/`train_model.py` được chạy lại với danh sách người mới.
+Chế độ mặc định (không truyền `--train-list`) train trên tập con của benchmark (109 người, đọc cache khuôn mặt, **không detect**), ngưỡng Unknown tính bằng dự đoán
+out-of-fold 5-fold (percentile 5 của độ tin cậy, có chia batch tránh đỉnh RAM). Chế độ `--train-list` cắt mặt các ảnh còn thiếu trong danh sách rồi train; hai model demo
+hiện tại trong `output/` được train trên **170 người / 13.221 ảnh** (`output/train_list/train.txt`, giữ nguyên 870 ảnh `test.txt` không train). Hàm `classifiers.scores` cho `SVC`
+đã được tối ưu (`_svc_ovr_scores`, giữ nguyên công thức OvR với sai số ~10⁻¹⁶) giúp giảm thời gian tính độ tin cậy của `SVM-linear` ở 170 người từ ~205 ms xuống **~6 ms/mặt**.
+Người mới chụp trong app có thể bấm trực tiếp nút **"Train người này"** (`train_person.py`) ở trang 📸 Chụp ảnh để cập nhật 2 model demo mà không cần chạy lại toàn bộ benchmark.
 
 ### Bước 6: Nhận diện
 

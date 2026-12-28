@@ -108,6 +108,41 @@ def build_reference_knn():
     return KNeighborsClassifier(n_neighbors=K, metric="euclidean", algorithm="brute")
 
 
+def _svc_ovr_scores(model, X, batch_size=128):
+    """Tính điểm OvR của SVC nhanh hơn model.decision_function (~35–50× với 1 mẫu, nhanh cả khi chạy batch) và giới hạn RAM.
+
+    Thay vòng lặp đôi O(C^2) `_ovr_decision_function` của scikit-learn bằng vòng lặp đơn O(C) trên các lát cắt liên tục
+    từ kết quả OvO của `model._decision_function` (C/libsvm), giữ sai số số học ~1e-14 (trùng khớp công thức gốc).
+    """
+    n_classes = len(model.classes_)
+    if n_classes <= 2 or model.decision_function_shape != "ovr":
+        return model.decision_function(X)
+    X = np.asarray(X)
+    if X.ndim == 1:
+        X = X[None, :]
+    out = np.empty((len(X), n_classes), dtype="float64")
+    for start in range(0, len(X), batch_size):
+        d = np.asarray(model._decision_function(X[start : start + batch_size]), dtype="float64")
+        if d.ndim == 1:
+            d = d[None, :]
+        n = len(d)
+        votes = np.zeros((n, n_classes), dtype="float64")
+        sums = np.zeros((n, n_classes), dtype="float64")
+        k = 0
+        for i in range(n_classes - 1):
+            step = n_classes - 1 - i
+            block = d[:, k : k + step]
+            pos = block > 0
+            votes[:, i] += pos.sum(axis=1)
+            votes[:, i + 1 :] += ~pos
+            sums[:, i] += block.sum(axis=1)
+            sums[:, i + 1 :] -= block
+            k += step
+        # công thức OvR của scikit-learn: votes + sums / (3 * (|sums| + 1))
+        out[start : start + n] = votes + sums / (3.0 * (np.abs(sums) + 1.0))
+    return out
+
+
 def scores(model, X):
     """Ma trận điểm (n_mẫu x n_người), cột theo model.classes_, lớn hơn = chắc hơn. Xem docstring đầu file."""
     # nhận diện KNN bằng giao diện (có .scores) chứ không bằng isinstance: nếu module classifiers bị nạp lại (Streamlit reload khi
@@ -115,7 +150,7 @@ def scores(model, X):
     if callable(getattr(model, "scores", None)):
         s = model.scores(X)
     elif isinstance(model, SVC):
-        s = model.decision_function(X)
+        s = _svc_ovr_scores(model, X)
     else:
         s = model.predict_proba(X)
     s = np.asarray(s, dtype="float64")

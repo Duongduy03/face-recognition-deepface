@@ -304,6 +304,8 @@ Cột cuối không phụ thuộc cách đặt ngưỡng: chọn ngưỡng sao c
 (Random Forest ~0,8 GB và Extra Trees ~1,6 GB); chưa train thì app ghi "(chưa train)" kèm lệnh. Với Decision Tree, Gaussian NB và LDA app cảnh báo rằng ngưỡng Unknown gần như vô hiệu (mục 7.1).
 Trang **So sánh mô hình** hiển thị các bảng và biểu đồ của báo cáo này. Kho vector PostgreSQL + pgvector chỉ có ý nghĩa với KNN và không áp dụng cho các thuật toán khác.
 
+**Cập nhật mô hình demo (2026-12-28):** Hai model demo trong `output/` đã được mở rộng bằng `python train_model.py --train-list output/train_list/train.txt` lên **170 người / 13.221 ảnh** (giữ nguyên toàn bộ 135 người cũ gồm các thành viên nhóm + thêm 35 người có ≥ 20 ảnh trong `dataset/`, tối đa 100 ảnh/người, không đụng 870 ảnh `test.txt` và không làm đổi các bảng benchmark 109 / 261 người ở trên). Kiểm tra trên 870 ảnh `test.txt` chưa từng train: `SVM-linear` đạt **97,36%** tập đóng (**94,60%** có ngưỡng Unknown `169,3310`, 0,69% nhận nhầm qua ngưỡng); `KNN` đạt **97,01%** tập đóng (**92,30%** có ngưỡng `-0,9635`, 1,38% nhận nhầm qua ngưỡng). Người mới chụp trên app còn có thể bấm nút **"Train người này"** (`train_person.py`) để cập nhật 2 model demo ở nền.
+
 **Chế độ realtime (webcam).** App còn có mục **🎥 Nhận diện realtime** (detector YuNet, có tracking). Số FPS trong báo cáo này là FPS xử lý **ảnh tĩnh** bằng RetinaFace; FPS realtime là cấu hình khác (detector nhanh, tracking, chỉ embed mặt mới), nên **không so trực tiếp hai con số**. Chi tiết và số đo: [realtime/BAO_CAO_REALTIME.md](realtime/BAO_CAO_REALTIME.md).
 
 **Kiểm tra thủ công một lần** (script `output/phase5_check.py`, **không nằm trong repo nên không tái lập bằng lệnh có sẵn**): 40 ảnh của người đã quen nhưng chưa từng nằm trong tập train
@@ -464,7 +466,9 @@ Máy đo: Windows 11, 8 luồng, không GPU, **khác máy ở mục 6**, nên kh
 | Random Forest | 18,22 | 15,39 | 15,59 | 572,9 | 3.390 |
 | Decision Tree | 0,07 | 0,08 | 0,08 | 109,8 | 14 |
 
-SVM phải tính độ tin cậy (`scores`) để loại người lạ, và bước này tăng khoảng 6 lần khi đi từ 109 lên 261 người.
+SVM phải tính độ tin cậy (`scores`) để loại người lạ, và với `decision_function` mặc định của scikit-learn bước này tăng khoảng 6 lần khi đi từ 109 lên 261 người.
+
+> **Cập nhật tối ưu mã nguồn (2026-12-28):** Số liệu bảng trên giữ nguyên từ lần đo gốc dùng `SVC.decision_function` mặc định của scikit-learn. Trong phiên bản mã hiện tại, `classifiers._svc_ovr_scores` đã thay vòng lặp đôi Python OvO→OvR bằng vòng lặp đơn `O(C)` trên lát cắt liên tục (kèm chia batch trong `calibrate_confidence_threshold` của `train_model.py`), giữ sai số số học `~5,55×10⁻¹⁷` (không đổi kết quả toán học) và giảm thời gian `scores` 1 mẫu của `SVM-linear` ở 170 người từ **205,1 ms xuống 5,96 ms** (nhanh hơn **34,4×**).
 
 ### 12.7. Tái lập
 

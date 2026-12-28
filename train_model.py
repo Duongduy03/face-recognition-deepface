@@ -68,8 +68,10 @@ def calibrate_confidence_threshold(algo, X, y, folds=5):
     for tr, te in StratifiedKFold(n_splits=folds, shuffle=True, random_state=SEED).split(X[rest], y[rest]):
         tr, te = np.concatenate([rest[tr], always]), rest[te]
         model = classifiers.build(algo).fit(X[tr], y[tr])
-        pred = model.predict(X[te])
-        conf = classifiers.scores(model, X[te]).max(axis=1)
+        X_te = X[te]
+        pred = model.predict(X_te)
+        # chia batch khi tính scores để tránh đỉnh RAM lớn khi số người / số mẫu tăng
+        conf = np.concatenate([classifiers.scores(model, X_te[i : i + 256]).max(axis=1) for i in range(0, len(X_te), 256)])
         kept.append(conf[pred == y[te]])
     return float(np.percentile(np.concatenate(kept), CONF_PERCENTILE))
 

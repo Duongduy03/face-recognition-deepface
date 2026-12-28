@@ -25,6 +25,7 @@ from config import (
 )
 from realtime import RealtimeRecognizer
 from recognition import draw_results
+import ui
 
 IDLE_TIMEOUT_S = 30   # worker tự dừng nếu stream bị bỏ mà không báo (chuyển trang, đóng tab)
 RTC_CONFIGURATION = {"iceServers": [{"urls": ["stun:stun.l.google.com:19302"]}]}   # STUN chỉ để thương lượng kết nối
@@ -154,10 +155,6 @@ def render(model_name, model, meta, heavy=False, saturated=False):
     """Vẽ trang. model, meta: kết quả classifiers.load đã nạp ở app.py (get_algo)."""
     from recognition import make_algo_predictor
 
-    # tiêu đề chính đã vẽ ở app.page_realtime
-    st.markdown(f'<div class="sub-title">Webcam + {REALTIME_DETECTOR} + {BENCH_EMBEDDING} + {model_name}</div>',
-                unsafe_allow_html=True)
-
     trained_detector = (meta.get("pipeline_fingerprint") or "").split("detector=")[-1].split(";")[0]
     if trained_detector and trained_detector != REALTIME_DETECTOR:
         st.info(f"Model được train trên crop {trained_detector}, realtime dùng {REALTIME_DETECTOR} cho nhanh. "
@@ -170,27 +167,37 @@ def render(model_name, model, meta, heavy=False, saturated=False):
     if model_name == "SVM-linear":
         st.caption("Ngưỡng Unknown của SVM-linear rất sát (điểm tin cậy gần như không đổi), nên người quen đôi khi bị gán "
                    "\"Unknown\". KNN ít gặp hơn (xem docs/realtime/PHASE_2_LOI_REALTIME.md mục 8).")
-    st.caption("Cho phép trình duyệt dùng camera rồi bấm START. Nhãn xuất hiện sau khoảng 1 giây; camera chỉ chạy trên "
-               "`localhost` hoặc HTTPS.")
 
     params, extra = _settings(model_name)
     with st.spinner("Đang nạp detector và ArcFace..."):
         warm_up(REALTIME_DETECTOR)
     predictor = make_algo_predictor(model, meta, threshold_offset=extra["offset"])
 
-    ctx = webrtc_streamer(
-        key=f"rt-{model_name}",   # đổi thuật toán thì stream mới, mỗi stream đúng một recognizer
-        mode=WebRtcMode.SENDRECV,
-        rtc_configuration=RTC_CONFIGURATION,
-        media_stream_constraints={"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}}, "audio": False},
-        video_processor_factory=lambda: RealtimeProcessor(predictor, params),
-        async_processing=True,
-    )
+    with ui.card(
+        "Luồng webcam trực tiếp",
+        "Cho phép trình duyệt dùng camera rồi bấm START. Nhãn xuất hiện sau khoảng 1 giây; camera chỉ chạy trên localhost hoặc HTTPS.",
+        emphasis=True,
+    ):
+        ctx = webrtc_streamer(
+            key=f"rt-{model_name}",   # đổi thuật toán thì stream mới, mỗi stream đúng một recognizer
+            mode=WebRtcMode.SENDRECV,
+            rtc_configuration=RTC_CONFIGURATION,
+            media_stream_constraints={"video": {"width": {"ideal": 1280}, "height": {"ideal": 720}}, "audio": False},
+            video_processor_factory=lambda: RealtimeProcessor(predictor, params),
+            async_processing=True,
+        )
 
     debug = st.sidebar.checkbox("Chế độ gỡ lỗi (đếm thread)", key="rt_debug")
-    cols = st.columns(6)
-    holders = [c.empty() for c in cols]
-    error_box, debug_box = st.empty(), st.empty()
+    with ui.card("Thông số hoạt động", "Cập nhật trực tiếp mỗi 0,5 giây sau khi bấm START."):
+        row1 = st.columns(3)
+        row2 = st.columns(3)
+        holders = [c.empty() for c in (*row1, *row2)]
+        for holder, label in zip(
+            holders,
+            ["Độ phân giải", "Số mặt", "FPS hiển thị", "FPS nhận diện", "Detect (ms)", "Embed + phân loại (ms)"],
+        ):
+            holder.metric(label, "—")
+        error_box, debug_box = st.empty(), st.empty()
     if extra["log_on"]:
         if "rt_log_path" not in st.session_state:
             os.makedirs(os.path.join(RESULTS_DIR, "realtime"), exist_ok=True)
